@@ -19,7 +19,7 @@ h1 .dot{color:var(--win)}
 .lnk.on{text-decoration:underline;text-underline-offset:5px}
 .stage{position:relative;flex:1;min-height:0;margin:28px 0 18px}
 .globe{position:absolute;inset:0}
-.globe[hidden],.flagwrap[hidden]{display:none}
+.globe[hidden],.flagwrap[hidden],.mapwrap[hidden]{display:none}
 canvas{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 .zoom{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
@@ -30,6 +30,7 @@ canvas:active{cursor:grabbing}
 .sq{width:12px;height:12px;border-radius:2px}
 .sq.ring{border:2px solid var(--adj);margin-left:14px}
 .flagwrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.mapwrap{position:absolute;inset:0}
 .flag{position:relative;width:min(100%,460px);aspect-ratio:3/2;max-height:100%;outline:1px solid var(--line);overflow:hidden}
 .fi,.fi svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .tiles{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/repeat(3,1fr)}
@@ -66,12 +67,13 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 @media (prefers-reduced-motion:reduce){.t,.th *{transition:none!important}}
 </style></head><body>
 <div class="app">
-<div class="top"><h1>dunyale<span class="dot">.</span></h1><div class="links"><button class="lnk on" id="mG">Globe</button><button class="lnk" id="mF">Flags</button><button class="lnk" id="next">↻ New</button><button class="lnk" id="giveup">✕ Give up</button><button class="lnk th" id="th" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><mask id="ecl" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><circle class="cut" cx="12" cy="12" r="7" fill="#000"/></mask><g mask="url(#ecl)"><circle class="core" cx="12" cy="12" r="5" fill="currentColor"/></g><path class="rays" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button></div></div>
+<div class="top"><h1>dunyale<span class="dot">.</span></h1><div class="links"><button class="lnk on" id="mG">Globe</button><button class="lnk" id="mF">Flags</button><button class="lnk" id="mM">Map</button><button class="lnk" id="next">↻ New</button><button class="lnk" id="giveup">✕ Give up</button><button class="lnk th" id="th" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><mask id="ecl" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><circle class="cut" cx="12" cy="12" r="7" fill="#000"/></mask><g mask="url(#ecl)"><circle class="core" cx="12" cy="12" r="5" fill="currentColor"/></g><path class="rays" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button></div></div>
 <div class="stage">
 <div class="globe" id="gv"><canvas id="cv"></canvas>
 <div class="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Reset view">⌂</button></div>
 <div class="legend"><span>Cold</span><span class="sq" style="background:var(--land)"></span><span class="sq" style="background:var(--h1)"></span><span class="sq" style="background:var(--h2)"></span><span class="sq" style="background:var(--h3)"></span><span>Hot</span><span class="sq ring"></span><span>Borders it</span></div></div>
 <div class="flagwrap" id="fv" hidden><div class="flag" id="flag"></div></div>
+<div class="mapwrap" id="mv" hidden><svg id="msvg" width="100%" height="100%"></svg></div>
 </div>
 <div class="dock"><div class="hint" id="hint"></div><ul id="list"></ul>
 <div class="row"><input id="inp" list="names" placeholder="Type a country" autocomplete="off" autocapitalize="words"><button class="pri" id="go">Guess</button></div>
@@ -133,9 +135,16 @@ cv.addEventListener('click',e=>{if(moved||mode!=='globe'||over)return;const r=cv
  const i=P.find(j=>d3.geoDistance(inv,D[j].c)<=D[j].r+.01&&d3.geoContains(D[j].g,inv));if(i!==undefined)gGuess(i)});
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const paintTh=()=>{$('#th').dataset.m=isDark()?'dark':'light'};
-const reTheme=()=>{paintTh();readCols();draw();renderList()};
+const reTheme=()=>{paintTh();readCols();draw();if(mode==='map')drawMap();renderList()};
 $('#th').onclick=()=>{document.documentElement.dataset.theme=isDark()?'light':'dark';reTheme()};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',reTheme);paintTh();
+/* map renderer (svg silhouette) */
+const msvg=$('#msvg'),mproj=d3.geoMercator(),mpath=d3.geoPath(mproj);
+function drawMap(win){const r=$('#mv').getBoundingClientRect();if(!r.width||target===undefined)return;
+ mproj.fitExtent([[16,16],[r.width-16,r.height-16]],D[target].g);
+ msvg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
+ msvg.innerHTML='<path d="'+mpath(D[target].g)+'" fill="'+(win?COL.win:COL.land)+'" stroke="'+COL.line+'" stroke-width="1" stroke-linejoin="round"/>'}
+new ResizeObserver(()=>{if(mode==='map')drawMap()}).observe($('#mv'));
 /* game */
 let mode='globe',target,guesses=[],over=false,found=0,total=0,order=[],shown=0;
 const show=h=>{$('#hint').innerHTML=h},msg=t=>{$('#msg').textContent=t};
@@ -144,14 +153,15 @@ const mk=i=>({i,d:dist(i,target),b:bear(i,target),adj:D[i].b.includes(target)});
 function closest(){if(!guesses.length)return'';const b=guesses.reduce((a,x)=>x.d<a.d?x:a);return`<div class="stats">Closest so far: <span style="color:var(--ink)">${D[b.i].n}</span> · ${fmt(b.d)} km</div>`}
 function readout(g,extra,dir=true){const k=Math.round(g.b/45)%8;return`<b>${D[g.i].n}${g.adj?'<span class="chip">adjacent</span>':''}</b><div class="big">${fmt(g.d)}<span class="u">km${dir?' · '+ARR[k]+' '+CMP[k]:''}</span></div><div class="stats">${fmt(g.d*.621371)} mi · ${extra}</div>${closest()}`}
 function renderList(){$('#list').innerHTML=guesses.map(g=>{const w=g.i===target,k=Math.round(g.b/45)%8;
- return`<li><div><span class="sw" style="background:${w?COL.win:ramp(hw(g.d))}"></span>${D[g.i].n}${g.adj&&!w?'<span class="chip">adjacent</span>':''}</div><div>${w?'✓':fmt(g.d)+' km'+(mode==='globe'?' '+ARR[k]+' '+CMP[k]:'')}</div></li>`}).join('')}
+ return`<li><div><span class="sw" style="background:${w?COL.win:ramp(hw(g.d))}"></span>${D[g.i].n}${g.adj&&!w?'<span class="chip">adjacent</span>':''}</div><div>${w?'✓':fmt(g.d)+' km'+(mode!=='flag'?' '+ARR[k]+' '+CMP[k]:'')}</div></li>`}).join('')}
 function ready(on){$('#inp').disabled=!on;$('#go').disabled=!on;$('#giveup').style.visibility=on?'':'hidden';if(on){$('#inp').value='';msg('')}}
 function finish(gu,label){over=true;if(!gu)found++;const n=guesses.length;
- if(mode==='globe'){winI=target;focus(target)}else{tiles().forEach(t=>t.classList.add('o'))}
+ if(mode==='globe'){winI=target;focus(target)}else if(mode==='flag'){tiles().forEach(t=>t.classList.add('o'))}else if(!gu){drawMap(true)}
  show(`<b>${gu?(label||'It was'):'Correct · '+n+' guess'+(n>1?'es':'')}</b><div class="big">${D[target].n}</div>`);ready(false);renderList();stats()}
 const tiles=()=>[...document.querySelectorAll('#flag .t')];
 function newRound(){guesses=[];over=false;ready(true);
  if(mode==='globe'){st.clear();winI=-1;$('.legend').hidden=false;let s;target=P[Math.random()*P.length|0];do{s=P[Math.random()*P.length|0]}while(s===target);resetView();show('');renderList();gGuess(s,true);msg('Start here. Where’s the mystery country?')}
+ else if(mode==='map'){target=P[Math.random()*P.length|0];show('<b>Mystery map</b><div class="big">?<span class="u">guess the outline</span></div><div class="stats">Each guess tells you how far away and in which direction it is.</div>');renderList();msg('');drawMap()}
  else{const pool=P.filter(i=>FL[D[i].f]);target=pool[Math.random()*pool.length|0];shown=0;order=[0,1,2,3,4,5].sort(()=>Math.random()-.5);
   $('#flag').innerHTML=`<div class="fi">${FL[D[target].f]}</div><div class="tiles">${'<div class="t"></div>'.repeat(6)}</div>`;
   show('<b>Mystery flag</b><div class="big">0<span class="u">of 6 tiles revealed</span></div><div class="stats">Each guess reveals a tile and tells you how far away you are.</div>');renderList();msg('')}
@@ -165,14 +175,17 @@ function fGuess(i){if(over)return;if(guesses.some(g=>g.i===i)){msg(D[i].n+' was 
  tiles()[order[shown++]].classList.add('o');msg('');
  if(shown>=6){finish(true,'Out of tiles. It was');return}
  show(readout(g,`${shown} of 6 tiles revealed`,false));renderList();stats()}
-const guess=i=>mode==='globe'?gGuess(i):fGuess(i);
+function mGuess(i){if(over)return;if(guesses.some(g=>g.i===i)){msg(D[i].n+' was already guessed.');return}
+ const g=mk(i);guesses.unshift(g);total++;if(i===target){finish(false);return}
+ msg('');const k=Math.round(g.b/45)%8,c=CMP[k];show(readout(g,`Mystery country is ${c.length===1?'due ':'to the '}${c} of ${D[i].n}`));renderList();stats()}
+const guess=i=>mode==='globe'?gGuess(i):mode==='flag'?fGuess(i):mGuess(i);
 function submit(){const raw=$('#inp').value.trim(),v=raw.toLowerCase();if(!v)return;const nm=(ALIAS[v]||v).toLowerCase();
  const i=P.find(j=>D[j].n.toLowerCase()===nm)??P.find(j=>D[j].n.toLowerCase().startsWith(nm));
  if(i===undefined){msg((v==='israel'||v==='state of israel')?'“israel” is not a country!':raw+' is not a country!');return}
  $('#inp').value='';guess(i)}
 $('#go').onclick=submit;$('#inp').onkeydown=e=>{if(e.key==='Enter')submit()};
 $('#next').onclick=newRound;$('#giveup').onclick=()=>{if(!over)finish(true)};
-function setMode(m){mode=m;$('#gv').hidden=m!=='globe';$('#fv').hidden=m!=='flag';$('#mG').classList.toggle('on',m==='globe');$('#mF').classList.toggle('on',m==='flag');$('#next').textContent=m==='globe'?'↻ New country':'↻ New flag';newRound()}
-$('#mG').onclick=()=>setMode('globe');$('#mF').onclick=()=>setMode('flag');
+function setMode(m){mode=m;$('#gv').hidden=m!=='globe';$('#fv').hidden=m!=='flag';$('#mv').hidden=m!=='map';$('#mG').classList.toggle('on',m==='globe');$('#mF').classList.toggle('on',m==='flag');$('#mM').classList.toggle('on',m==='map');$('#next').textContent=m==='globe'?'↻ New country':m==='flag'?'↻ New flag':'↻ New map';newRound()}
+$('#mG').onclick=()=>setMode('globe');$('#mF').onclick=()=>setMode('flag');$('#mM').onclick=()=>setMode('map');
 readCols();setMode('globe');
 </script></body></html>
