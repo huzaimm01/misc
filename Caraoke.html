@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karaoke Lyrics</title>
+<style>
+:root{--bg:#14151b;--fg:#fff;--dim:rgba(255,255,255,.55)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#bg{position:fixed;inset:-15%;background:center/cover no-repeat;filter:blur(70px) saturate(1.3) brightness(.55);transition:background-image .8s,opacity .8s;opacity:.9}
+#shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.25),rgba(10,10,14,.55))}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:1.1vmax;padding:2.2vmax 3vmax 1.4vmax;z-index:5;
+  background:linear-gradient(#0c0c10cc,#0c0c1000)}
+#art{width:6vmax;height:6vmax;min-width:56px;min-height:56px;border-radius:.7vmax;background:#222 center/cover;box-shadow:0 4px 24px #0008}
+#meta{flex:1;min-width:0}
+#title{font-weight:650;font-size:max(2.1vmax,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{font-size:max(1.7vmax,14px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{font:inherit;color:inherit;background:#ffffff1f;border:0;border-radius:999px;padding:.9vmax 1.6vmax;font-size:max(1.6vmax,14px);cursor:pointer}
+button:focus-visible{outline:2px solid #fff}
+#stage{position:fixed;inset:0;overflow:hidden;
+  -webkit-mask-image:linear-gradient(transparent 0,#000 16%,#000 88%,transparent);mask-image:linear-gradient(transparent 0,#000 16%,#000 88%,transparent)}
+#lines{position:absolute;left:0;right:0;top:0;padding:0 5vmax;max-width:1100px;transition:transform .55s cubic-bezier(.22,.8,.25,1)}
+.l{font-weight:750;font-size:clamp(28px,5.2vmin,60px);line-height:1.18;letter-spacing:-.01em;margin:0 0 3.2vmin;
+  transition:opacity .45s,filter .45s,transform .45s;transform-origin:left center;transform:scale(.94);opacity:.4;filter:blur(3px);cursor:pointer}
+.l.on{opacity:1;filter:none;transform:none}
+.l.past{opacity:.28}
+.dots{letter-spacing:.25em}
+#msg{position:fixed;left:0;right:0;top:45%;text-align:center;padding:0 6vmax;font-size:max(2.4vmax,18px);color:var(--dim);font-weight:600;z-index:4}
+#nudge{position:fixed;right:2vmax;bottom:2vmax;display:flex;gap:.6vmax;align-items:center;z-index:6;opacity:0;transition:opacity .3s}
+body.ui #nudge{opacity:1}
+#setup{position:fixed;inset:0;z-index:20;background:#0c0c10ee;backdrop-filter:blur(20px);display:none;overflow:auto;padding:4vmax}
+#setup.open{display:block}
+#setup form{max-width:560px;margin:0 auto;display:grid;gap:14px;font-size:16px}
+#setup h2{margin:0;font-size:26px}
+#setup label{display:grid;gap:6px;color:var(--dim)}
+#setup input,#setup select{font:inherit;padding:12px 14px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff12;color:#fff}
+#setup p{margin:0;color:var(--dim);font-size:14px;line-height:1.45}
+#setup .row{display:flex;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="shade"></div>
+<header>
+  <div id="art"></div>
+  <div id="meta"><div id="title">Nothing playing</div><div id="artist">Start a song on your phone</div></div>
+  <button id="gear" aria-label="Settings">Settings</button>
+</header>
+<div id="stage"><div id="lines"></div></div>
+<div id="msg"></div>
+<div id="nudge"><button id="earlier">Lyrics earlier</button><span id="off">0.0s</span><button id="later">Lyrics later</button></div>
+
+<div id="setup">
+<form id="f">
+  <h2>Connect your music</h2>
+  <label>Source
+    <select id="mode">
+      <option value="lastfm">Last.fm (Apple Music, YouTube Music, anything that scrobbles)</option>
+      <option value="spotify">Spotify (most accurate timing)</option>
+    </select>
+  </label>
+  <div id="lfm">
+    <label>Last.fm username<input id="lu" autocomplete="off" autocapitalize="off"></label>
+    <label>Last.fm API key<input id="lk" autocomplete="off" autocapitalize="off"></label>
+    <p>Get a free key at last.fm/api/account/create. Turn on scrobbling in the Last.fm app so your phone reports what's playing.</p>
+  </div>
+  <div id="spo" hidden>
+    <label>Spotify client ID<input id="si" autocomplete="off" autocapitalize="off"></label>
+    <p>Create an app at developer.spotify.com and add this page's address as a Redirect URI:<br><b id="ru"></b></p>
+  </div>
+  <div class="row"><button type="submit">Save and start</button><button type="button" id="close">Cancel</button></div>
+</form>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let cfg={};try{cfg=JSON.parse(localStorage.getItem('klcfg')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('klcfg',JSON.stringify(cfg))}catch(e){}};
+const REDIR=location.origin+location.pathname;
+$('ru').textContent=REDIR;
+
+/* ---------- state ---------- */
+let track=null;          // {id,title,artist,art,durationMs}
+let lyrics=[];           // [{t,text}]
+let clock={base:0,at:0,playing:false}; // position at time
+let userOff=0, cur=-2, els=[];
+const pos=()=>clock.playing?(clock.base+(performance.now()-clock.at))/1000+userOff:clock.base/1000+userOff;
+
+/* ---------- setup UI ---------- */
+function syncForm(){const m=$('mode').value;$('lfm').hidden=m!=='lastfm';$('spo').hidden=m!=='spotify'}
+$('mode').onchange=syncForm;
+$('gear').onclick=()=>{$('mode').value=cfg.mode||'lastfm';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')};
+$('close').onclick=()=>$('setup').classList.remove('open');
+$('f').onsubmit=async e=>{e.preventDefault();
+  cfg={mode:$('mode').value,lu:$('lu').value.trim(),lk:$('lk').value.trim(),si:$('si').value.trim()};save();
+  $('setup').classList.remove('open');
+  if(cfg.mode==='spotify')await spotifyLogin();else start();};
+$('earlier').onclick=()=>nudge(-.5);$('later').onclick=()=>nudge(.5);
+function nudge(d){userOff+=d;$('off').textContent=(userOff>=0?'+':'')+userOff.toFixed(1)+'s'}
+document.addEventListener('pointerdown',()=>{document.body.classList.add('ui');clearTimeout(window._u);window._u=setTimeout(()=>document.body.classList.remove('ui'),4000)});
+
+/* ---------- Spotify (PKCE, no server) ---------- */
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function spotifyLogin(){
+  const v=b64(crypto.getRandomValues(new Uint8Array(48)));sessionStorage.setItem('klv',v);
+  const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:cfg.si,response_type:'code',redirect_uri:REDIR,
+    scope:'user-read-currently-playing user-read-playback-state',code_challenge_method:'S256',code_challenge:ch});
+}
+async function tokenReq(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:cfg.si,...body})});
+  const j=await r.json();if(!j.access_token)throw new Error('auth');
+  cfg.tok=j.access_token;cfg.exp=Date.now()+j.expires_in*1000-30000;if(j.refresh_token)cfg.rt=j.refresh_token;save();
+}
+async function spToken(){if(cfg.tok&&Date.now()<cfg.exp)return cfg.tok;await tokenReq({grant_type:'refresh_token',refresh_token:cfg.rt});return cfg.tok}
+async function pollSpotify(){
+  const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing',{headers:{Authorization:'Bearer '+await spToken()}});
+  if(r.status===204||r.status>=400)return null;
+  const j=await r.json();if(!j.item)return null;
+  const a=j.item.album.images;
+  return{id:j.item.id,title:j.item.name,artist:j.item.artists[0].name,art:a[0]&&a[0].url,durationMs:j.item.duration_ms,posMs:j.progress_ms,playing:j.is_playing};
+}
+
+/* ---------- Last.fm ---------- */
+let lfmSeen=null,lfmStart=0;
+async function pollLastfm(){
+  const r=await fetch('https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'user.getrecenttracks',user:cfg.lu,api_key:cfg.lk,format:'json',limit:1}));
+  const j=await r.json();const t=j.recenttracks&&j.recenttracks.track&&j.recenttracks.track[0];
+  if(!t||!(t['@attr']&&t['@attr'].nowplaying==='true'))return null;
+  const id=t.artist['#text']+'|'+t.name;
+  if(id!==lfmSeen){lfmSeen=id;lfmStart=performance.now()}   // position estimated from when the change is noticed
+  return{id,title:t.name,artist:t.artist['#text'],art:null,durationMs:0,posMs:performance.now()-lfmStart,playing:true};
+}
+
+/* ---------- artwork + lyrics ---------- */
+async function findArt(t){
+  try{const r=await fetch('https://itunes.apple.com/search?'+new URLSearchParams({term:t.artist+' '+t.title,entity:'song',limit:1}));
+    const j=await r.json();const x=j.results[0];if(x)return{art:x.artworkUrl100.replace('100x100bb','1000x1000bb'),dur:x.trackTimeMillis}}catch(e){}
+  return{};
+}
+function parseLrc(s){
+  const out=[];for(const raw of s.split('\n')){const m=raw.match(/^((?:\[\d+:\d+(?:\.\d+)?\])+)\s*(.*)$/);if(!m)continue;
+    for(const tm of m[1].match(/\[[^\]]+\]/g)){const [mm,ss]=tm.slice(1,-1).split(':');out.push({t:+mm*60+ +ss,text:m[2]})}}
+  return out.sort((a,b)=>a.t-b.t);
+}
+async function getLyrics(t){
+  const q=new URLSearchParams({track_name:t.title,artist_name:t.artist});
+  const r=await fetch('https://lrclib.net/api/search?'+q);const j=await r.json();
+  const hit=j.find(x=>x.syncedLyrics&&(!t.durationMs||Math.abs(x.duration*1000-t.durationMs)<4000))||j.find(x=>x.syncedLyrics);
+  return hit?parseLrc(hit.syncedLyrics):null;
+}
+
+/* ---------- render ---------- */
+function setMsg(s){$('msg').textContent=s||''}
+function build(){
+  const box=$('lines');box.innerHTML='';els=[];cur=-2;box.style.transform='translateY(0)';
+  lyrics.forEach((l,i)=>{const d=document.createElement('div');d.className='l';
+    if(l.text){d.textContent=l.text}else{d.textContent='•••';d.classList.add('dots')}
+    d.onclick=()=>{userOff+=l.t-pos()+.05;$('off').textContent=(userOff>=0?'+':'')+userOff.toFixed(1)+'s'};
+    box.appendChild(d);els.push(d)});
+}
+function paint(){
+  if(!lyrics.length)return requestAnimationFrame(paint);
+  const p=pos();let i=-1;
+  for(let k=0;k<lyrics.length;k++){if(lyrics[k].t<=p)i=k;else break}
+  if(i!==cur){cur=i;
+    els.forEach((e,k)=>{e.classList.toggle('on',k===i);e.classList.toggle('past',k<i);
+      const d=Math.abs(k-i);e.style.filter=k===i?'none':`blur(${Math.min(2+d*.9,7)}px)`});
+    const e=els[Math.max(i,0)];
+    if(e)$('lines').style.transform=`translateY(${innerHeight*.34-e.offsetTop}px)`;}
+  requestAnimationFrame(paint);
+}
+async function setTrack(t){
+  track=t;lyrics=[];build();setMsg('Finding lyrics…');
+  $('title').textContent=t.title;$('artist').textContent=t.artist;
+  let art=t.art;
+  if(!art||!t.durationMs){const x=await findArt(t);art=art||x.art;if(!t.durationMs)t.durationMs=x.dur||0}
+  if(art){$('art').style.backgroundImage=`url("${art}")`;$('bg').style.backgroundImage=`url("${art}")`}
+  try{const L=await getLyrics(t);if(track!==t)return;
+    if(L&&L.length){lyrics=L[0].t>3?[{t:0,text:''},...L]:L;build();setMsg('')}
+    else setMsg('No synced lyrics found for this song')}
+  catch(e){setMsg('Couldn’t reach the lyrics service')}
+}
+
+/* ---------- main loop ---------- */
+let timer;
+async function tick(){
+  try{
+    const t=cfg.mode==='spotify'?await pollSpotify():await pollLastfm();
+    if(!t){clock.playing=false;if(!track)setMsg('Play a song on your phone')}
+    else{
+      clock={base:t.posMs,at:performance.now(),playing:t.playing};
+      if(!track||track.id!==t.id){userOff=0;$('off').textContent='0.0s';await setTrack(t)}
+    }
+  }catch(e){setMsg('Connection problem. Check Settings.')}
+  timer=setTimeout(tick,cfg.mode==='spotify'?2000:3000);
+}
+function start(){clearTimeout(timer);track=null;lfmSeen=null;
+  if(cfg.mode==='spotify'&&!cfg.rt){return spotifyLogin()}
+  if(cfg.mode==='lastfm'&&(!cfg.lu||!cfg.lk)){$('gear').click();return}
+  setMsg('Connecting…');tick()}
+
+(async()=>{
+  const code=new URLSearchParams(location.search).get('code');
+  if(code&&cfg.si){try{await tokenReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:sessionStorage.getItem('klv')})}catch(e){}
+    history.replaceState({},'',REDIR)}
+  paint();
+  if(cfg.mode)start();else $('gear').click();
+})();
+</script>
+</body>
+</html>
