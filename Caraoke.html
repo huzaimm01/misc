@@ -38,6 +38,9 @@ body.ui #nudge{opacity:1}
 #setup input,#setup select{font:inherit;padding:12px 14px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff12;color:#fff}
 #setup p{margin:0;color:var(--dim);font-size:14px;line-height:1.45}
 #setup .row{display:flex;gap:10px;flex-wrap:wrap}
+#setup .src{display:grid;gap:10px}
+#setup .src button{padding:16px 18px;border-radius:14px;border:2px solid #ffffff2e;background:#ffffff10;font-size:17px;text-align:left;min-height:56px}
+#setup .src button.sel{border-color:#fff;background:#ffffff26}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -55,12 +58,11 @@ body.ui #nudge{opacity:1}
 <div id="setup">
 <form id="f">
   <h2>Connect your music</h2>
-  <label>Source
-    <select id="mode">
-      <option value="lastfm">Last.fm (Apple Music, YouTube Music, anything that scrobbles)</option>
-      <option value="spotify">Spotify (most accurate timing)</option>
-    </select>
-  </label>
+  <label>Source</label>
+  <div class="src" id="src">
+    <button type="button" data-m="spotify" id="src-spo">Spotify (most accurate timing)</button>
+    <button type="button" data-m="lastfm" id="src-lfm">Last.fm (Apple Music, YouTube Music, anything that scrobbles)</button>
+  </div>
   <div id="lfm">
     <label>Last.fm username<input id="lu" autocomplete="off" autocapitalize="off"></label>
     <label>Last.fm API key<input id="lk" autocomplete="off" autocapitalize="off"></label>
@@ -89,12 +91,15 @@ let userOff=0, cur=-2, els=[];
 const pos=()=>clock.playing?(clock.base+(performance.now()-clock.at))/1000+userOff:clock.base/1000+userOff;
 
 /* ---------- setup UI ---------- */
-function syncForm(){const m=$('mode').value;$('lfm').hidden=m!=='lastfm';$('spo').hidden=m!=='spotify'}
-$('mode').onchange=syncForm;
-$('gear').onclick=()=>{$('mode').value=cfg.mode||'lastfm';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')};
+let selMode='spotify';
+function syncForm(){const m=selMode;$('lfm').hidden=m!=='lastfm';$('spo').hidden=m!=='spotify';
+  $('src-spo').classList.toggle('sel',m==='spotify');$('src-lfm').classList.toggle('sel',m==='lastfm')}
+$('src-spo').onclick=()=>{selMode='spotify';syncForm()};
+$('src-lfm').onclick=()=>{selMode='lastfm';syncForm()};
+$('gear').onclick=()=>{selMode=cfg.mode||'spotify';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')};
 $('close').onclick=()=>$('setup').classList.remove('open');
 $('f').onsubmit=async e=>{e.preventDefault();
-  cfg={mode:$('mode').value,lu:$('lu').value.trim(),lk:$('lk').value.trim(),si:$('si').value.trim()};save();
+  cfg={mode:selMode,lu:$('lu').value.trim(),lk:$('lk').value.trim(),si:$('si').value.trim()};save();
   $('setup').classList.remove('open');
   if(cfg.mode==='spotify')await spotifyLogin();else start();};
 $('earlier').onclick=()=>nudge(-.5);$('later').onclick=()=>nudge(.5);
