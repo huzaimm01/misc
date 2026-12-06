@@ -25,10 +25,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 #bg{position:fixed;inset:-15%;background:center/cover no-repeat;filter:blur(48px) saturate(1.2) brightness(.5);transition:background-image .8s,opacity .8s;opacity:.85;transform:translateZ(0)}
 #shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(16,18,32,.35),rgba(16,18,32,.6))}
-#layout{position:fixed;inset:0;z-index:2;display:flex;gap:4.5vmax;align-items:center;
+#layout{position:fixed;inset:0;z-index:2;display:flex;gap:4.5vmax;align-items:flex-start;
   padding:max(4vmin,20px) max(5vmin,24px);max-width:1400px;margin:0 auto}
 #artWrap{flex:0 0 auto}
-#art{width:min(38vmax,52vmin);height:min(38vmax,52vmin);max-width:520px;max-height:520px;border-radius:14px;
+#art{width:min(44vmax,60vmin);height:min(44vmax,60vmin);max-width:600px;max-height:600px;border-radius:14px;
   background:#232742 center/cover;box-shadow:0 24px 70px rgba(0,0,0,.55);cursor:pointer;transition:transform .35s ease,opacity .5s ease}
 #controlsPane:not([hidden]),#lyricsPane:not([hidden]){animation:paneIn .45s cubic-bezier(.22,.8,.25,1)}
 @keyframes paneIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -93,7 +93,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .qrow .qa{color:var(--dim);font-size:14px;margin-top:2px}
 .qrow .qtag{margin-left:auto;flex-shrink:0;font-size:12px;color:var(--dim);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px}
 .qstate{color:var(--dim);padding:20px 10px;font-size:16px}
-#msg{position:fixed;left:0;right:0;top:45%;text-align:center;padding:0 6vmax;font-size:max(2.4vmax,18px);color:var(--dim);font-weight:600;z-index:4;pointer-events:none}
+#qSearch{width:100%;font:inherit;font-size:17px;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;outline:none;min-height:52px;margin-bottom:6px}
+#qSearch::placeholder{color:var(--dim)}
+.qrow .qadd{margin-left:auto;flex-shrink:0;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);color:#fff;background:none;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
+#lyrMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 8vmin;font-size:clamp(16px,2.4vmin,22px);color:var(--dim);font-weight:600;pointer-events:none}
+#lyrMsg:empty{display:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);z-index:40;background:#262a3d;border:1px solid rgba(255,255,255,.2);color:#fff;font-size:15px;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #menu{position:fixed;top:12px;right:12px;z-index:30;background:#262a3d;border:1px solid rgba(255,255,255,.14);border-radius:14px;
   padding:6px;min-width:220px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none}
 #menu.open{display:block}
@@ -112,7 +118,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #setup .src button.sel{border-color:#fff;background:#ffffff26}
 #setup .row button{font:inherit;color:inherit;background:#ffffff1f;border:0;border-radius:999px;padding:12px 20px;font-size:16px;cursor:pointer;min-height:48px}
 @media (max-width:760px),(orientation:portrait) and (max-width:1100px){
-  #layout{flex-direction:column;gap:3vmin;padding:max(3vmin,16px) 5vmin;justify-content:flex-start;overflow:auto}
+  #layout{flex-direction:column;gap:3vmin;padding:max(3vmin,16px) 5vmin;justify-content:flex-start;align-items:center;overflow:auto}
   #art{width:min(58vmin,340px);height:min(58vmin,340px)}
   #right{width:100%;flex:1}
   #lyricsPane{min-height:46vh}
@@ -163,7 +169,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
     </div>
 
     <div id="lyricsPane" hidden>
-      <div id="stage"><div id="lines"></div></div>
+      <div id="stage"><div id="lines"></div><div id="lyrMsg"></div></div>
     </div>
 
     <div id="bottomBar">
@@ -182,7 +188,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
     </div>
   </section>
 </main>
-<div id="msg"></div>
+<div id="toast"></div>
 
 <div id="menu">
   <button type="button" id="openSpot" hidden>Open in Spotify</button>
@@ -194,6 +200,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 <div id="queueOv">
   <div id="queuePanel">
     <div id="queueHead"><h2>Up Next</h2><button type="button" id="queueClose" aria-label="Close">✕</button></div>
+    <input id="qSearch" type="search" placeholder="Add a song to the queue…" autocomplete="off" autocapitalize="off">
+    <div id="qResults"></div>
     <div id="queueList"></div>
   </div>
 </div>
@@ -339,11 +347,52 @@ async function checkLiked(){
 async function openQueue(){
   if(cfg.mode!=='spotify')return;
   $('queueOv').classList.add('open');
+  $('qSearch').value='';$('qResults').innerHTML='';
+  refreshQueue();
+}
+async function refreshQueue(){
   $('queueList').innerHTML='<div class="qstate">Loading…</div>';
   try{
     const r=await spFetch('https://api.spotify.com/v1/me/player/queue');
     const j=await r.json();renderQueue(j);
   }catch(e){$('queueList').innerHTML='<div class="qstate">Couldn’t load the queue.</div>'}
+}
+/* search + add to queue: this is the Jam support the Web API allows.
+   There is no Jam API (Spotify said Jam belongs in the playback SDKs, not the
+   Web API), so the page can't start, join or list a Jam — but the queue is the
+   session's queue, so adding a song here lands in the shared Jam queue too. */
+let qSearchTimer;
+$('qSearch').addEventListener('input',()=>{
+  clearTimeout(qSearchTimer);
+  const q=$('qSearch').value.trim();
+  if(q.length<2){$('qResults').innerHTML='';return}
+  qSearchTimer=setTimeout(()=>searchQueue(q),300);
+});
+async function searchQueue(q){
+  try{
+    const r=await spFetch('https://api.spotify.com/v1/search?'+new URLSearchParams({q,type:'track',limit:5}));
+    const j=await r.json();renderSearch(j.tracks&&j.tracks.items||[]);
+  }catch(e){$('qResults').innerHTML=''}
+}
+function renderSearch(items){
+  const box=$('qResults');box.innerHTML='';
+  items.forEach(t=>{
+    const b=document.createElement('button');b.className='qrow';
+    const wrap=document.createElement('div');
+    const tt=document.createElement('div');tt.className='qt';tt.textContent=t.name;
+    const aa=document.createElement('div');aa.className='qa';aa.textContent=(t.artists||[]).map(a=>a.name).join(', ');
+    wrap.appendChild(tt);wrap.appendChild(aa);b.appendChild(wrap);
+    const plus=document.createElement('span');plus.className='qadd';plus.textContent='+';b.appendChild(plus);
+    b.onclick=async()=>{
+      b.disabled=true;plus.textContent='…';
+      try{
+        const r=await spFetch('https://api.spotify.com/v1/me/player/queue?uri='+encodeURIComponent(t.uri),{method:'POST'});
+        if(!r.ok)throw new Error('add failed');
+        plus.textContent='✓';
+        setTimeout(refreshQueue,600);
+      }catch(e){b.disabled=false;plus.textContent='+'}
+    };
+    box.appendChild(b)});
 }
 function renderQueue(j){
   const list=$('queueList');list.innerHTML='';
@@ -397,9 +446,15 @@ async function getLyrics(t){
 }
 
 /* ---------- render ---------- */
-function setMsg(s){$('msg').textContent=s||''}
+/* statuses live where they belong now: lyrics notes sit inside the lyrics pane,
+   connection problems are a small toast that fades — never a giant sentence
+   across the middle of the screen. */
+let toastTimer;
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),4000)}
+function setLyrMsg(s){$('lyrMsg').textContent=s||''}
 function build(){
   const box=$('lines');box.innerHTML='';els=[];cur=-2;scrollY=0;scrollTarget=0;box.style.transform='translateY(0)';
+  if(lyrics.length)setLyrMsg('');
   lyrics.forEach((l,i)=>{const d=document.createElement('div');d.className='l';
     if(l.text){d.textContent=l.text}else{d.textContent='•••';d.classList.add('dots')}
     d.onclick=()=>{userOff+=l.t-pos()+.05};
@@ -434,7 +489,7 @@ function paint(){
   requestAnimationFrame(paint);
 }
 async function setTrack(t){
-  track=t;lyrics=[];build();setMsg('Finding lyrics…');
+  track=t;lyrics=[];build();setLyrMsg('Finding lyrics…');
   $('title').textContent=t.title;$('artist').textContent=t.artist;
   $('volRow').classList.toggle('off',cfg.mode!=='spotify');
   $('queueBtn').hidden=cfg.mode!=='spotify';
@@ -452,9 +507,9 @@ async function setTrack(t){
     setTimeout(()=>{$('art').style.backgroundImage=`url("${art}")`;$('bg').style.backgroundImage=`url("${bgUrl}")`;
       $('art').style.opacity=1;$('bg').style.opacity=.85},300)}
   try{const L=await getLyrics(t);if(track!==t)return;
-    if(L&&L.length){lyrics=L[0].t>3?[{t:0,text:''},...L]:L;build();setMsg('')}
-    else setMsg('No synced lyrics found for this song')}
-  catch(e){setMsg('Couldn’t reach the lyrics service')}
+    if(L&&L.length){lyrics=L[0].t>3?[{t:0,text:''},...L]:L;build();setLyrMsg('')}
+    else setLyrMsg('No synced lyrics for this song')}
+  catch(e){setLyrMsg('Couldn’t reach the lyrics service')}
 }
 
 /* ---------- main loop ---------- */
@@ -462,21 +517,21 @@ let timer;
 async function tick(){
   try{
     const t=cfg.mode==='spotify'?await pollSpotify():await pollLastfm();
-    if(!t){clock.playing=false;setPlayIcon(false);if(!track)setMsg('Play a song on your phone')}
+    if(!t){clock.playing=false;setPlayIcon(false)}
     else{
       clock={base:t.posMs,at:performance.now(),playing:t.playing};
       setPlayIcon(t.playing);
       if(t.device){$('device').hidden=false;$('devName').textContent=t.device.name||''}
       if(!track||track.id!==t.id){userOff=0;await setTrack(t)}
     }
-  }catch(e){setMsg('Connection problem. Check Settings.')}
+  }catch(e){toast('Connection problem — check Settings')}
   timer=setTimeout(tick,cfg.mode==='spotify'?2000:3000);
 }
 function start(){clearTimeout(timer);track=null;lfmSeen=null;volSet=false;
   $('queueBtn').hidden=cfg.mode!=='spotify';paintVol();
   if(cfg.mode==='spotify'&&!cfg.rt){return spotifyLogin()}
   if(cfg.mode==='lastfm'&&(!cfg.lu||!cfg.lk)){openSetup();return}
-  setMsg('Connecting…');tick()}
+  $('artist').textContent='Connecting…';tick()}
 
 (async()=>{
   applyView();
