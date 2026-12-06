@@ -1,5 +1,19 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head>
+<script>
+/* Back button returns to the misc landing page; keep the URL clean (no .html). */
+(function(){try{
+  if(history.state&&history.state.__miscBack)return;
+  var fromLanding=false;
+  if(document.referrer){try{var u=new URL(document.referrer);var p=u.pathname.replace(/\.html$/,'').replace(/\/$/,'');fromLanding=u.origin===location.origin&&(p===''||p==='/misc');}catch(e){}}
+  if(fromLanding)return;
+  var base=location.pathname.indexOf('/misc/')===0?'/misc/':'/';
+  var clean=location.pathname.replace(/\.html$/,'')||base;
+  history.replaceState({__miscBack:true},'',base);
+  history.pushState({__miscBack:true},'',clean+location.search+location.hash);
+}catch(e){}})();
+</script>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>dunyale.</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap">

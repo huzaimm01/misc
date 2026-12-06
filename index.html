@@ -404,7 +404,11 @@
 (function(){
   const OWNER = 'huzaimm01';
   const REPO = 'misc';
-  const PAGES_BASE = `https://${OWNER}.github.io/${REPO}/`;
+  function pageUrl(name){
+    var clean = name.replace(/\.html$/i, '');
+    var base = location.pathname.indexOf('/' + REPO + '/') === 0 ? '/' + REPO + '/' : '/';
+    return location.origin + base + clean;
+  }
   const ACCENTS = ['#cdff3f', '#5fe0e8', '#ff8a7a', '#7bd99a'];
 
   const fileListEl = document.getElementById('fileList');
@@ -526,7 +530,7 @@
       `;
 
       li.querySelector('.file-btn').addEventListener('click', ()=>{
-        travel('forward', PAGES_BASE + file.name, PAGES_BASE + file.name);
+        travel('forward', pageUrl(file.name), pageUrl(file.name));
       });
 
       fileListEl.appendChild(li);
