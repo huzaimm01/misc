@@ -49,47 +49,6 @@
     *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
   }
 
-  
-  .bg-grid{
-    position:fixed; inset:-10%;
-    background-image:
-      linear-gradient(var(--line-soft) 1px, transparent 1px),
-      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
-    background-size:42px 42px;
-    opacity:0.35;
-    -webkit-mask-image:radial-gradient(circle at 50% 35%, black 0%, transparent 68%);
-    mask-image:radial-gradient(circle at 50% 35%, black 0%, transparent 68%);
-    pointer-events:none;
-    will-change:transform;
-    transition:transform 0.4s ease-out;
-    z-index:0;
-  }
-
-  .bg-glow{
-    position:fixed;
-    top:-20%; left:50%;
-    width:900px; height:900px;
-    transform:translateX(-50%);
-    background:radial-gradient(circle, rgba(205,255,63,0.08) 0%, rgba(205,255,63,0) 60%);
-    pointer-events:none;
-    z-index:0;
-  }
-
-  .cursor-glow{
-    position:fixed;
-    top:0; left:0;
-    width:560px; height:560px;
-    margin-left:-280px; margin-top:-280px;
-    background:radial-gradient(circle, rgba(205,255,63,0.16) 0%, rgba(205,255,63,0.05) 45%, rgba(205,255,63,0) 72%);
-    pointer-events:none;
-    z-index:0;
-    opacity:0;
-    transition:opacity 0.5s ease;
-    will-change:transform;
-  }
-  .cursor-glow.visible{ opacity:1; }
-
- 
   .page{
     position:relative;
     z-index:1;
@@ -157,7 +116,7 @@
   
   .explorer{
     border:1px solid var(--line);
-    background:linear-gradient(180deg, var(--navy-900), var(--navy-850));
+    background:var(--navy-900);
     border-radius:10px;
     overflow:hidden;
     opacity:0;
@@ -276,7 +235,7 @@
     flex-shrink:0;
     transition:background 0.3s ease;
   }
-  .dot.live{ background:var(--mint); box-shadow:0 0 0 0 rgba(123,217,154,0.5); animation:pulse 2s ease-out infinite; }
+  .dot.live{ background:var(--mint); }
   .dot.error{ background:var(--err); }
 
  
@@ -288,11 +247,6 @@
     0%,45%{ opacity:1; } 50%,95%{ opacity:0; } 100%{ opacity:1; }
   }
   @keyframes spin{ to{ transform:rotate(360deg); } }
-  @keyframes pulse{
-    0%{ box-shadow:0 0 0 0 rgba(123,217,154,0.45); }
-    70%{ box-shadow:0 0 0 6px rgba(123,217,154,0); }
-    100%{ box-shadow:0 0 0 0 rgba(123,217,154,0); }
-  }
 
   
   .arrow-overlay{
@@ -300,7 +254,7 @@
     z-index:50;
     pointer-events:none;
     opacity:0;
-    background:radial-gradient(circle at 50% 50%, rgba(15,24,48,0.94), rgba(5,9,18,0.98));
+    background:rgba(5,9,18,0.97);
     transition:opacity 0.28s ease;
   }
   .arrow-overlay.active{
@@ -363,10 +317,6 @@
 </head>
 <body>
 
-  <div class="bg-grid" id="bgGrid"></div>
-  <div class="bg-glow"></div>
-  <div class="cursor-glow" id="cursorGlow"></div>
-
   <div class="page">
     <div class="breadcrumb">
       <button class="crumb-user" id="userCrumb" aria-label="Open huzaimm01 on GitHub">huzaimm01</button><span class="slash">/</span><span class="crumb-current">misc</span><span class="cursor">▌</span>
@@ -418,32 +368,6 @@
   const overlay = document.getElementById('arrowOverlay');
   const chevrons = document.getElementById('chevrons');
   const caption = document.getElementById('overlayCaption');
-  const bgGrid = document.getElementById('bgGrid');
-  const cursorGlow = document.getElementById('cursorGlow');
-
-  // im following you
-  let mouseX = window.innerWidth / 2;
-  let mouseY = window.innerHeight / 2;
-  let glowX = mouseX, glowY = mouseY;
-
-  window.addEventListener('mousemove', (e)=>{
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-    cursorGlow.classList.add('visible');
-
-    const gx = (mouseX / window.innerWidth - 0.5) * 18;
-    const gy = (mouseY / window.innerHeight - 0.5) * 18;
-    bgGrid.style.transform = `translate(${-gx}px, ${-gy}px)`;
-  });
-  window.addEventListener('mouseleave', ()=> cursorGlow.classList.remove('visible'));
-
-  function animateGlow(){
-    glowX += (mouseX - glowX) * 0.12;
-    glowY += (mouseY - glowY) * 0.12;
-    cursorGlow.style.transform = `translate3d(${glowX}px, ${glowY}px, 0)`;
-    requestAnimationFrame(animateGlow);
-  }
-  animateGlow();
 
   function fileIcon(color){
     return `<svg class="file-icon" width="15" height="15" viewBox="0 0 24 24" fill="none">
