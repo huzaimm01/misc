@@ -77,6 +77,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   transition:opacity .5s cubic-bezier(.22,.8,.25,1),transform .5s cubic-bezier(.22,.8,.25,1);transform-origin:left center;transform:scale(.94);opacity:.38;filter:blur(3px);cursor:pointer}
 .l.on{opacity:1;filter:none;transform:none}
 .l.past{opacity:.26}
+.l .tr{display:block;font-size:.5em;font-weight:500;opacity:.62;line-height:1.4;margin-top:.3em}
+#transBtn{align-self:flex-end;margin:0 0 10px;padding:9px 16px;border:1px solid rgba(255,255,255,.28);border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font:600 15px/1 inherit;cursor:pointer}
+#transBtn.on{background:#fff;color:#111;border-color:#fff}
 .dots{letter-spacing:.25em}
 #reauth{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:40;background:#262a3d;border:1px solid rgba(255,255,255,.2);
   color:#fff;font:inherit;font-size:15px;padding:12px 20px;border-radius:999px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;animation:paneIn .3s ease}
@@ -175,6 +178,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
     </div>
 
     <div id="lyricsPane" hidden>
+      <button type="button" id="transBtn" hidden>Translate</button>
       <div id="stage"><div id="lines"></div><div id="lyrMsg"></div></div>
     </div>
 
@@ -329,7 +333,7 @@ async function pollSpotify(){
   if(r.status===204||r.status>=400)return null;
   const j=await r.json();if(!j.item)return null;
   const a=j.item.album.images;
-  return{id:j.item.id,title:j.item.name,artist:j.item.artists[0].name,art:a[0]&&a[0].url,durationMs:j.item.duration_ms,posMs:j.progress_ms,playing:j.is_playing,
+  return{id:j.item.id,title:j.item.name,artist:j.item.artists[0].name,artists:j.item.artists.map(a=>a.name),art:a[0]&&a[0].url,durationMs:j.item.duration_ms,posMs:j.progress_ms,playing:j.is_playing,
     shuffle:j.shuffle_state,repeat:j.repeat_state,
     device:j.device?{name:j.device.name,vol:j.device.volume_percent}:null};
 }
@@ -483,12 +487,67 @@ function parseLrc(s){
     for(const tm of m[1].match(/\[[^\]]+\]/g)){const [mm,ss]=tm.slice(1,-1).split(':');out.push({t:+mm*60+ +ss,text:m[2]})}}
   return out.sort((a,b)=>a.t-b.t);
 }
+function cleanTitle(s){return (s||'').replace(/\s*\([^)]*\)\s*$/,'').replace(/\s+-\s+[^-]*$/,'').trim()}
 async function getLyrics(t){
-  const q=new URLSearchParams({track_name:t.title,artist_name:t.artist});
-  const r=await fetch('https://lrclib.net/api/search?'+q);const j=await r.json();
-  const hit=j.find(x=>x.syncedLyrics&&(!t.durationMs||Math.abs(x.duration*1000-t.durationMs)<4000))||j.find(x=>x.syncedLyrics);
-  return hit?parseLrc(hit.syncedLyrics):null;
+  /* LRCLIB search is picky about the artist string, and Spotify titles often carry
+     a suffix the lyrics entry does not have — so try each artist, then the bare
+     title, then the title with its suffix stripped, before giving up. */
+  const artists=[...(t.artists||[]),t.artist].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  const titles=[t.title];const ct=cleanTitle(t.title);if(ct&&ct!==t.title)titles.push(ct);
+  const qs=[];
+  for(const ti of titles)for(const a of artists)qs.push({track_name:ti,artist_name:a});
+  for(const ti of titles)qs.push({track_name:ti});
+  for(const q of qs){
+    let j;try{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(q));j=await r.json()}catch(e){continue}
+    if(!j||!j.length)continue;
+    const durOK=x=>!t.durationMs||Math.abs((x.duration||0)*1000-t.durationMs)<4000;
+    const artOK=x=>x.artistName&&artists.some(a=>x.artistName.toLowerCase().includes(a.toLowerCase()));
+    const hit=j.find(x=>x.syncedLyrics&&durOK(x))||j.find(x=>x.syncedLyrics&&artOK(x))||j.find(x=>x.syncedLyrics&&q.artist_name);
+    if(hit)return parseLrc(hit.syncedLyrics);
+  }
+  return null;
 }
+
+/* ---------- translations: transliterated lyrics to English ---------- */
+/* The button only appears when a translation actually exists for this exact song —
+   never a button with nothing behind it. Add a song by adding its lines here,
+   keyed by lyric timestamp, using the timestamps from the LRCLIB entry Caraoke picks. */
+const TRANS_ARTISTS=['hasan raheem','seher','abdul hanaan','shae gill','shahmeer raza khan','maanu'];
+const TRANSLATIONS={
+  'aisay kaisay':{
+    0.31:"You won't see innocence in my eyes",
+    5.03:"How so, my love?",
+    9.36:"All these things I left unfinished",
+    14.05:"The world is listening now",
+    36.76:"When I wake in the morning, I remember you arriving",
+    41.40:"What is this strange affair, my love?",
+    45.97:"Those gestures of yours that touched my heart",
+    50.41:"I never said a word",
+    56.80:"I never said a word",
+    66.07:"I never said a word",
+    75.08:"Never, never, never, never",
+    84.38:"Never, never, never, never",
+    120.82:"This story on my lips is an old tale",
+    125.62:"We sat here hoping we would stay together",
+    129.88:"Amid this mountain of deceit, I play my guitar",
+    137.56:"You turned away from me and walked off like that",
+    142.25:"I found my excuse",
+    146.56:"All these things I left unfinished",
+    151.22:"The world is listening now",
+    157.47:"The world will listen now",
+    166.48:"The world will listen now",
+    175.67:"It will listen...",
+    184.66:"The world will listen now"
+  }
+};
+let trans=null,showTrans=false;
+function transFor(t){
+  if(!t)return null;
+  const names=[...(t.artists||[]),t.artist].filter(Boolean).map(a=>a.toLowerCase());
+  if(!names.some(n=>TRANS_ARTISTS.some(a=>n.includes(a))))return null;
+  return TRANSLATIONS[cleanTitle(t.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()]||null;
+}
+$('transBtn').onclick=()=>{showTrans=!showTrans;$('transBtn').classList.toggle('on',showTrans);build()};
 
 /* ---------- render ---------- */
 /* statuses live where they belong now: lyrics notes sit inside the lyrics pane,
@@ -502,6 +561,7 @@ function build(){
   if(lyrics.length)setLyrMsg('');
   lyrics.forEach((l,i)=>{const d=document.createElement('div');d.className='l';
     if(l.text){d.textContent=l.text}else{d.textContent='•••';d.classList.add('dots')}
+    if(showTrans&&trans){const tr=trans[Math.round(l.t*100)/100];if(tr){const s=document.createElement('div');s.className='tr';s.textContent=tr;d.appendChild(s)}}
     d.onclick=()=>{userOff+=l.t-pos()+.05};
     box.appendChild(d);els.push(d)});
 }
@@ -534,7 +594,7 @@ function paint(){
   requestAnimationFrame(paint);
 }
 async function setTrack(t){
-  track=t;lyrics=[];build();setLyrMsg('Finding lyrics…');
+  track=t;trans=transFor(t);$('transBtn').hidden=!trans;$('transBtn').classList.toggle('on',!!trans&&showTrans);lyrics=[];build();setLyrMsg('Finding lyrics…');
   $('title').textContent=t.title;$('artist').textContent=t.artist;
   $('volRow').classList.toggle('off',cfg.mode!=='spotify');
   $('queueBtn').hidden=cfg.mode!=='spotify';
