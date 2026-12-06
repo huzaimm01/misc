@@ -453,6 +453,14 @@
     return i === -1 ? {base:name, ext:''} : {base:name.slice(0,i), ext:name.slice(i)};
   }
 
+  // Escape a string for safe interpolation into HTML text or a
+  // double-quoted attribute. File names come from the GitHub API and a
+  // crafted name (e.g. containing '"><img ...>') must never break out
+  // of the template below.
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function travel(direction, destinationUrl, label){
     overlay.classList.remove('forward','backward','active');
     void overlay.offsetWidth; // restart animation
@@ -510,9 +518,9 @@
 
       li.innerHTML = `
         <span class="tree-chars">${connector}</span>
-        <button class="file-btn" data-name="${file.name}">
+        <button class="file-btn" data-name="${esc(file.name)}">
           ${fileIcon(color)}
-          <span class="file-name">${base}<span class="ext">${ext}</span></span>
+          <span class="file-name">${esc(base)}<span class="ext">${esc(ext)}</span></span>
           <span class="go-arrow">open →</span>
         </button>
       `;

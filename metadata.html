@@ -376,7 +376,7 @@
         <td><input type="text" data-field="artist" value="${escapeAttr(sf.artist)}"></td>
         <td><input type="text" data-field="album" value="${escapeAttr(sf.album)}"></td>
         <td><input type="number" data-field="year" value="${escapeAttr(sf.year)}" style="width:64px;"></td>
-        <td><input type="number" data-field="track" value="${sf.track}" style="width:48px;"></td>
+        <td><input type="number" data-field="track" value="${escapeAttr(sf.track)}" style="width:48px;"></td>
         <td><div class="art-cell">
               <img class="art-thumb" src="${sf.artUrl || ''}" style="${sf.artUrl ? '' : 'visibility:hidden;'}">
               <input type="file" accept="image/*" data-field="art">

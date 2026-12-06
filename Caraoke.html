@@ -120,8 +120,11 @@ async function tokenReq(body){
   cfg.tok=j.access_token;cfg.exp=Date.now()+j.expires_in*1000-30000;if(j.refresh_token)cfg.rt=j.refresh_token;save();
 }
 async function spToken(){if(cfg.tok&&Date.now()<cfg.exp)return cfg.tok;await tokenReq({grant_type:'refresh_token',refresh_token:cfg.rt});return cfg.tok}
+let spBackoffUntil=0;
 async function pollSpotify(){
+  if(Date.now()<spBackoffUntil)return null;
   const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing',{headers:{Authorization:'Bearer '+await spToken()}});
+  if(r.status===429){const ra=+r.headers.get('Retry-After')||5;spBackoffUntil=Date.now()+ra*1000;return null}
   if(r.status===204||r.status>=400)return null;
   const j=await r.json();if(!j.item)return null;
   const a=j.item.album.images;
@@ -182,7 +185,7 @@ async function setTrack(t){
   $('title').textContent=t.title;$('artist').textContent=t.artist;
   let art=t.art;
   if(!art||!t.durationMs){const x=await findArt(t);art=art||x.art;if(!t.durationMs)t.durationMs=x.dur||0}
-  if(art){$('art').style.backgroundImage=`url("${art}")`;$('bg').style.backgroundImage=`url("${art}")`}
+  if(art&&/^https:\/\//.test(art)){$('art').style.backgroundImage=`url("${art}")`;$('bg').style.backgroundImage=`url("${art}")`}
   try{const L=await getLyrics(t);if(track!==t)return;
     if(L&&L.length){lyrics=L[0].t>3?[{t:0,text:''},...L]:L;build();setMsg('')}
     else setMsg('No synced lyrics found for this song')}
