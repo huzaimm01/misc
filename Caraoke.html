@@ -86,9 +86,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .pill{flex:1;min-height:52px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s}
 .pill:active{transform:scale(.96)}
 .pill.on{background:rgba(255,255,255,.92);color:#1c1f2e}
-.pill .inf{font-size:26px;line-height:1;font-weight:600}
 #queueHead2{display:flex;align-items:baseline;justify-content:space-between;padding:0 2px 6px;font-size:clamp(18px,2.4vmin,24px);font-weight:700}
-#queueClear{background:none;border:0;color:var(--dim);font:inherit;font-size:16px;font-weight:400;cursor:pointer;padding:6px 2px}
 #queueScroll{flex:1;min-height:0;overflow:auto}
 .qrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;color:#fff;font:inherit;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer}
 .qrow:active{background:rgba(255,255,255,.07)}
@@ -98,7 +96,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .qrow .qt{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qrow .qa{color:var(--dim);font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qrow .qtag{flex-shrink:0;font-size:12px;color:var(--dim);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px}
-.qrow .qdrag{flex-shrink:0;color:var(--dim);display:flex;align-items:center}
 .qrow .qadd{margin-left:auto;flex-shrink:0;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);color:#fff;background:none;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
 .qstate{color:var(--dim);padding:20px 10px;font-size:16px}
 #qAddRow{display:flex;align-items:center;gap:12px;padding:14px 2px 8px}
@@ -189,14 +186,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
         <button type="button" class="pill" id="pillRepeat" aria-label="Repeat all">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         </button>
-        <button type="button" class="pill" id="pillAuto" aria-label="Autoplay">
-          <span class="inf">∞</span>
-        </button>
         <button type="button" class="pill" id="pillOne" aria-label="Repeat one">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>
         </button>
       </div>
-      <div id="queueHead2"><span>Queue</span><button type="button" id="queueClear">Clear</button></div>
+      <div id="queueHead2"><span>Queue</span></div>
       <div id="queueScroll"><div id="queueList"></div><div id="qResults" hidden></div>
         <div id="qAddRow"><span class="qadd">+</span><input id="qSearch" type="search" placeholder="Add Songs to Queue" autocomplete="off" autocapitalize="off"></div>
       </div>
@@ -354,6 +348,13 @@ function paintVol(){const v=+$('vol').value;$('vol').style.background=`linear-gr
 $('vol').addEventListener('input',()=>{paintVol();clearTimeout(volTimer);
   volTimer=setTimeout(()=>{if(cfg.mode==='spotify')spControl('volume?volume_percent='+$('vol').value,'PUT')},150)});
 function setPlayIcon(playing){$('icoPause').style.display=playing?'':'none';$('icoPlay').style.display=playing?'none':''}
+/* the progress bar is a real seek control, not decoration */
+$('prog').onclick=e=>{
+  if(!track||!track.durationMs||cfg.mode!=='spotify')return;
+  const r=$('prog').getBoundingClientRect();
+  const ms=Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*track.durationMs);
+  clock={base:ms,at:performance.now(),playing:clock.playing};userOff=0;
+  spControl('seek?position_ms='+ms,'PUT')};
 $('star').onclick=async()=>{
   if(cfg.mode!=='spotify'||!track||!track.id)return;
   const want=!liked;
@@ -379,8 +380,8 @@ async function refreshQueue(){
     const j=await r.json();renderQueue(j);
   }catch(e){$('queueList').innerHTML='<div class="qstate">Couldn’t load the queue.</div>'}
 }
-/* shuffle + repeat are real API calls; autoplay and clear are not exposed by
-   Spotify, so those two only look the part (they say so when tapped). */
+/* shuffle + repeat are real API calls. Autoplay and Clear aren't exposed by
+   Spotify's API, so they aren't in the UI at all — no fake buttons. */
 let shuffleOn=false, repeatState='off';
 function paintPills(){
   $('pillShuffle').classList.toggle('on',shuffleOn);
@@ -393,8 +394,6 @@ $('pillRepeat').onclick=async()=>{repeatState=repeatState==='context'?'off':'con
   try{await spFetch('https://api.spotify.com/v1/me/player/repeat?state='+repeatState,{method:'PUT'})}catch(e){}};
 $('pillOne').onclick=async()=>{repeatState=repeatState==='track'?'off':'track';paintPills();
   try{await spFetch('https://api.spotify.com/v1/me/player/repeat?state='+repeatState,{method:'PUT'})}catch(e){}};
-$('pillAuto').onclick=()=>toast('Autoplay isn’t exposed by Spotify’s API');
-$('queueClear').onclick=()=>toast('Spotify doesn’t let apps clear the queue');
 /* search + add to queue: this is the Jam support the Web API allows.
    There is no Jam API (Spotify said Jam belongs in the playback SDKs, not the
    Web API), so the page can't start, join or list a Jam — but the queue is the
@@ -417,7 +416,6 @@ function thumbFor(t){
   const imgs=t.album&&t.album.images;
   return imgs&&imgs.length?imgs[imgs.length-1].url:'';
 }
-const dragSvg='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>';
 function renderSearch(items){
   const box=$('qResults');box.innerHTML='';
   items.forEach(t=>{
@@ -453,7 +451,6 @@ function renderQueue(j){
     const aa=document.createElement('div');aa.className='qa';aa.textContent=(t.artists||[]).map(a=>a.name).join(', ');
     wrap.appendChild(tt);wrap.appendChild(aa);b.appendChild(wrap);
     if(now){const tag=document.createElement('span');tag.className='qtag';tag.textContent='Playing';b.appendChild(tag)}
-    const dg=document.createElement('span');dg.className='qdrag';dg.innerHTML=dragSvg;b.appendChild(dg);
     b.onclick=()=>{if(!now)spPlayUri(t.uri)};
     list.appendChild(b)};
   if(j.currently_playing)mk(j.currently_playing,true);
