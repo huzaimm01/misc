@@ -488,6 +488,11 @@ function parseLrc(s){
   return out.sort((a,b)=>a.t-b.t);
 }
 function cleanTitle(s){return (s||'').replace(/\s*\([^)]*\)\s*$/,'').replace(/\s+-\s+[^-]*$/,'').trim()}
+function normTitle(s){return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+/* Lyrics proxy (YouTube Music timed lyrics) on Render, free tier. The page pings
+   it the moment it opens so it is already warm by the time a song is playing. */
+const PROXY_URL='https://caraoke-lyrics-proxy.onrender.com';
+function wakeProxy(){try{fetch(PROXY_URL+'/health',{signal:AbortSignal.timeout(10000)}).catch(()=>{})}catch(e){}}
 async function getLyrics(t){
   /* LRCLIB search is picky about the artist string, and Spotify titles often carry
      a suffix the lyrics entry does not have — so try each artist, then the bare
@@ -497,13 +502,28 @@ async function getLyrics(t){
   const qs=[];
   for(const ti of titles)for(const a of artists)qs.push({track_name:ti,artist_name:a});
   for(const ti of titles)qs.push({track_name:ti});
+  /* The title must match after stripping suffixes on both sides: duration alone
+     used to accept a different song with a short or generic title ("You" got
+     "Wife You", "Sajna" got "Sajna Ve Sajna"). */
+  const titleOK=x=>{const n=normTitle(cleanTitle(x.trackName));return titles.some(ti=>normTitle(ti)===n)};
   for(const q of qs){
     let j;try{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(q));j=await r.json()}catch(e){continue}
     if(!j||!j.length)continue;
     const durOK=x=>!t.durationMs||Math.abs((x.duration||0)*1000-t.durationMs)<4000;
     const artOK=x=>x.artistName&&artists.some(a=>x.artistName.toLowerCase().includes(a.toLowerCase()));
-    const hit=j.find(x=>x.syncedLyrics&&durOK(x))||j.find(x=>x.syncedLyrics&&artOK(x))||j.find(x=>x.syncedLyrics&&q.artist_name);
+    const hit=j.find(x=>x.syncedLyrics&&titleOK(x)&&durOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&artOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&q.artist_name);
     if(hit)return parseLrc(hit.syncedLyrics);
+  }
+  /* LRCLIB does not have some songs at all (SEHER has no entries). Fall back to
+     the lyrics proxy, which gets timed lyrics from YouTube Music. */
+  const dur=t.durationMs?String(Math.round(t.durationMs/1000)):'';
+  for(const ti of titles)for(const a of artists){
+    try{
+      const r=await fetch(PROXY_URL+'/lyrics?'+new URLSearchParams({track_name:ti,artist_name:a,...(dur?{duration:dur}:{})}));
+      if(!r.ok)continue;
+      const j=await r.json();
+      if(j&&j.syncedLyrics)return parseLrc(j.syncedLyrics);
+    }catch(e){/* proxy down or still waking: no synced lyrics for this song */}
   }
   return null;
 }
@@ -643,6 +663,7 @@ function start(){clearTimeout(timer);track=null;lfmSeen=null;volSet=false;
 
 (async()=>{
   applyView();
+  wakeProxy();setInterval(wakeProxy,10*60*1000);
   const code=new URLSearchParams(location.search).get('code');
   if(code&&cfg.si){try{await tokenReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:sessionStorage.getItem('klv')})}catch(e){}
     history.replaceState({},'',CLEANURL)}
