@@ -349,8 +349,16 @@ $('next').onclick=()=>spControl('next','POST');
 $('prev').onclick=()=>spControl('previous','POST');
 let volTimer;
 function paintVol(){const v=+$('vol').value;$('vol').style.background=`linear-gradient(90deg,#fff ${v}%,rgba(255,255,255,.28) ${v}%)`}
+/* Volume used to fail silently: a 403 (the login predates the volume permission)
+   or no active device just did nothing. Say so, so it can be fixed by tapping
+   Reconnect. */
+async function setVolume(v){
+  if(cfg.mode!=='spotify'||!track)return;
+  try{const r=await spFetch('https://api.spotify.com/v1/me/player/volume?volume_percent='+v,{method:'PUT'});
+    if(!r.ok)toast(r.status===404?'No active Spotify device — start playback first':'Couldn’t set volume right now')}
+  catch(e){toast(e.message==='reauth'?'Volume needs a Spotify reconnect — tap Reconnect above':'Couldn’t reach Spotify')}}
 $('vol').addEventListener('input',()=>{paintVol();clearTimeout(volTimer);
-  volTimer=setTimeout(()=>{if(cfg.mode==='spotify')spControl('volume?volume_percent='+$('vol').value,'PUT')},150)});
+  volTimer=setTimeout(()=>setVolume($('vol').value),150)});
 function setPlayIcon(playing){$('icoPause').style.display=playing?'':'none';$('icoPlay').style.display=playing?'none':''}
 /* the progress bar is a real seek control, not decoration */
 $('prog').onclick=e=>{
@@ -484,8 +492,23 @@ async function findArt(t){
 }
 function parseLrc(s){
   const out=[];for(const raw of s.split('\n')){const m=raw.match(/^((?:\[\d+:\d+(?:\.\d+)?\])+)\s*(.*)$/);if(!m)continue;
-    for(const tm of m[1].match(/\[[^\]]+\]/g)){const [mm,ss]=tm.slice(1,-1).split(':');out.push({t:+mm*60+ +ss,text:m[2]})}}
+    /* a line that is only music notes is an instrumental: show it as the dots, like the other gaps */
+    let tx=m[2];if(/^[\s♪♫]*$/.test(tx))tx='';
+    for(const tm of m[1].match(/\[[^\]]+\]/g)){const [mm,ss]=tm.slice(1,-1).split(':');out.push({t:+mm*60+ +ss,text:tx})}}
   return out.sort((a,b)=>a.t-b.t);
+}
+/* Long silences between lines are instrumentals: show the dots there too, not only
+   before the first line. A gap over 8s gets a dots line a few seconds after the last
+   sung line, and so does a long outro after the last line. */
+function fillGaps(L,durMs){
+  if(!L||!L.length)return L;
+  const out=[L[0]];
+  for(let k=1;k<L.length;k++){const p=L[k-1],c=L[k];
+    if(c.t-p.t>8&&p.text)out.push({t:p.t+4,text:''});
+    out.push(c)}
+  const last=out[out.length-1];
+  if(durMs&&last.text&&last.t<durMs/1000-10)out.push({t:last.t+4,text:''});
+  return out;
 }
 function cleanTitle(s){return (s||'').replace(/\s*\([^)]*\)\s*$/,'').replace(/\s+-\s+[^-]*$/,'').trim()}
 function normTitle(s){return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
@@ -632,7 +655,7 @@ async function setTrack(t){
     setTimeout(()=>{$('art').style.backgroundImage=`url("${art}")`;$('bg').style.backgroundImage=`url("${bgUrl}")`;
       $('art').style.opacity=1;$('bg').style.opacity=.85},300)}
   try{const L=await getLyrics(t);if(track!==t)return;
-    if(L&&L.length){lyrics=L[0].t>3?[{t:0,text:''},...L]:L;build();setLyrMsg('')}
+    if(L&&L.length){const F=fillGaps(L,t.durationMs);lyrics=F[0].t>3?[{t:0,text:''},...F]:F;build();setLyrMsg('')}
     else setLyrMsg('No synced lyrics for this song')}
   catch(e){setLyrMsg('Couldn’t reach the lyrics service')}
 }
