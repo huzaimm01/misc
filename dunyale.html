@@ -243,14 +243,16 @@ function soLabel(i,fill){
 function drawSole(){const r=$('#sv').getBoundingClientRect();if(!r.width)return;
  sproj.fitExtent([[8,8],[r.width-8,r.height-8]],SOBOUND);
  ssvg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
+ soZoom.extent([[0,0],[r.width,r.height]])
+  .translateExtent([[-r.width*0.6,-r.height*0.6],[r.width*1.6,r.height*1.6]]);
  let s='<defs><clipPath id="soleClip"><path d="'+spath(SOBOUND)+'"/></clipPath></defs>'
-  +'<g clip-path="url(#soleClip)"><g id="soleG" transform="'+soTransform+'">';
+  +'<g id="soleG" transform="'+soTransform+'"><g clip-path="url(#soleClip)">';
  for(const f of SOBASE.features)s+='<path d="'+spath(f)+'" fill="'+COL.land+'" stroke="'+COL.line+'" stroke-width="0.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
  for(const[i,g]of sost){if(i!==soWin)s+=soHighlight(i,ramp(g.w),0.55)}
  if(soWin>=0)s+=soHighlight(soWin,COL.win,0.65);
  for(const[i]of sost){if(i!==soWin)s+=soLabel(i,COL.ink)}
  if(soWin>=0)s+=soLabel(soWin,COL.ink);
- s+='</g></g><path d="'+spath(SOBOUND)+'" fill="none" stroke="'+COL.line+'" stroke-width="1"/>';
+ s+='</g><path d="'+spath(SOBOUND)+'" fill="none" stroke="'+COL.line+'" stroke-width="1" vector-effect="non-scaling-stroke"/></g>';
  ssvg.innerHTML=s}
 const soZoom=d3.zoom().scaleExtent([1,40]).on('zoom',e=>{soTransform=e.transform;
  const g=document.getElementById('soleG');if(!g)return;g.setAttribute('transform',soTransform);g.querySelectorAll('text').forEach(t=>{t.setAttribute('font-size',12/soTransform.k);t.setAttribute('stroke-width',3/soTransform.k);t.setAttribute('y',(+t.dataset.y)-6/soTransform.k)})});
