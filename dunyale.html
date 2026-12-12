@@ -247,11 +247,16 @@ function ontClosest(){if(!ontGuesses.length)return'';const b=ontGuesses.reduce((
 function ontReadout(g,extra){const k=Math.round(g.b/45)%8;return`<b>${ON[g.i].n}<span class="chip">${ON[g.i].ty}${ON[g.i].pa?', '+ON[g.i].pa:''}</span></b><div class="big">${fmt(g.d)}<span class="u">km · ${ARR[k]} ${CMP[k]}</span></div><div class="stats">${fmt(g.d*.621371)} mi · ${extra}</div>${ontClosest()}`}
 const somk=i=>({i,d:sodist(i,soTarget),b:sobear(i,soTarget)});
 const soPlace=o=>o.ty+' · '+o.pa+(o.rg?', '+o.rg:'');
+const soRegion=o=>o.rg||o.pa;
+function soMatch(i){const g=SO[i],t=SO[soTarget],gp=g.pa.split(' / '),tp=t.pa.split(' / ');
+ if(gp.some(x=>tp.includes(x)))return{label:'right town/city',place:gp.find(x=>tp.includes(x))};
+ if(soRegion(g)===soRegion(t))return{label:'right region',place:soRegion(g)};
+ return null}
 function soClosest(){if(!soGuesses.length)return'';const b=soGuesses.reduce((a,x)=>x.d<a.d?x:a);return`<div class="stats">Closest so far: <span style="color:var(--ink)">${SO[b.i].n}</span> · ${fmt(b.d)} km</div>`}
 function soReadout(g,extra){const k=Math.round(g.b/45)%8;return`<b>${SO[g.i].n}<span class="chip">${soPlace(SO[g.i])}</span></b><div class="big">${fmt(g.d)}<span class="u">km · ${ARR[k]} ${CMP[k]}</span></div><div class="stats">${fmt(g.d*.621371)} mi · ${extra}</div>${soClosest()}`}
 function readout(g,extra,dir=true){const k=Math.round(g.b/45)%8;return`<b>${D[g.i].n}${g.adj?'<span class="chip">adjacent</span>':''}</b><div class="big">${fmt(g.d)}<span class="u">km${dir?' · '+ARR[k]+' '+CMP[k]:''}</span></div><div class="stats">${fmt(g.d*.621371)} mi · ${extra}</div>${closest()}`}
 function renderList(){if(mode==='sole'){$('#list').innerHTML=soGuesses.map(g=>{const w=g.i===soTarget,k=Math.round(g.b/45)%8;
-  return`<li><div><span class="sw" style="background:${w?COL.win:ramp(sohw(g.d))}"></span>${SO[g.i].n}<span class="chip">${soPlace(SO[g.i])}</span></div><div>${w?'✓':fmt(g.d)+' km '+ARR[k]+' '+CMP[k]}</div></li>`}).join('');return}
+  const m=w?null:soMatch(g.i);return`<li><div><span class="sw" style="background:${w?COL.win:ramp(sohw(g.d))}"></span>${SO[g.i].n}<span class="chip">${soPlace(SO[g.i])}</span>${m?`<span class="chip">${m.label}</span>`:''}</div><div>${w?'✓':fmt(g.d)+' km '+ARR[k]+' '+CMP[k]}</div></li>`}).join('');return}
  if(mode==='ont'){$('#list').innerHTML=ontGuesses.map(g=>{const w=g.i===ontTarget,k=Math.round(g.b/45)%8;
  return`<li><div><span class="sw" style="background:${w?COL.win:ramp(ohw(g.d))}"></span>${ON[g.i].n}<span class="chip">${ON[g.i].ty}${ON[g.i].pa?', '+ON[g.i].pa:''}</span></div><div>${w?'✓':fmt(g.d)+' km '+ARR[k]+' '+CMP[k]}</div></li>`}).join('');return}
 if(mode==='pak'){if(pakLevel!==1){$('#list').innerHTML='';return}$('#list').innerHTML=pakGuesses.map(g=>{const w=g.i===pakTarget,k=Math.round(g.b/45)%8;
@@ -272,7 +277,7 @@ const tiles=()=>[...document.querySelectorAll('#flag .t')];
 function newRound(){if(mode==='sole'){soGuesses=[];soOver=false;soWin=-1;sost.clear();$('.legend').hidden=true;ready(true);
   $('#inp').placeholder='Type a town, city or community';$('#names').innerHTML=SO.map(o=>`<option value="${o.q||o.n}">`).join('');
   soTarget=Math.random()*SO.length|0;
-  show('<b>Mystery community</b><div class="big">?<span class="u">guess the community</span></div><div class="stats">Waterloo and Kitchener to Hamilton, Toronto eastern limit, up to Barrie, Orillia and Lagoon City.</div>');
+  show('<b>Mystery community</b><div class="big">?<span class="u">guess the community</span></div><div class="stats">Waterloo and Kitchener to Hamilton, Toronto eastern limit, up to Barrie, Orillia and Lagoon City. Right town/city and right region are flagged.</div>');
   renderList();msg('');drawSole();stats();return}
  if(mode==='ont'){ontGuesses=[];ontOver=false;ontWin=-1;ost.clear();$('.legend').hidden=true;ready(true);
  $('#inp').placeholder='Type a city, town, region or county';$('#names').innerHTML=ON.map(o=>`<option value="${o.n}">`).join('');
@@ -317,7 +322,8 @@ function ontFind(v){const hits=[];ON.forEach((o,i)=>{if(o.n.toLowerCase()===v||(
 function soGuess(i){if(soOver)return;if(soGuesses.some(g=>g.i===i)){msg(SO[i].n+' was already guessed.');return}
  const g=somk(i);soGuesses.unshift(g);soTotal++;if(i===soTarget){finish(false);return}
  sost.set(i,{w:sohw(g.d)});drawSole();msg('');
- const k=Math.round(g.b/45)%8,c=CMP[k];show(soReadout(g,`Mystery community is ${c.length===1?'due ':'to the '}${c} of ${SO[i].n} · ${soPlace(SO[i])}`));renderList();stats()}
+ const k=Math.round(g.b/45)%8,c=CMP[k],m=soMatch(i);
+ show(soReadout(g,`Mystery community is ${c.length===1?'due ':'to the '}${c} of ${SO[i].n}.${m?` You're in the ${m.label} (${m.place}).`:''}`));renderList();stats()}
 const sonorm=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function soFind(v){const hits=[];SO.forEach((o,i)=>{if(sonorm(o.n)===v||sonorm(o.q||o.n)===v||(o.k||[]).some(k=>sonorm(k)===v))hits.push(i)});return hits}
 /* pakistan trivia (level 2) */
