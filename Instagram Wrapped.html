@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Instagram Wrapped</title>
+<meta name="claude:search" content="A private, in-browser tool that turns your Instagram data export (message JSON files or the zip) into a Spotify-Wrapped-style story: messages sent, top 10 chats, busiest hours, top words and emojis, longest streak. Nothing is uploaded.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--ink:#17121f;--paper:#fff7ec;--pink:#e8317a;--orange:#ff6a1f;--violet:#5b3df5;--teal:#0e9f8e;--lemon:#ffd23f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.setup{max-width:520px;margin:0 auto;padding:40px 22px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:clamp(44px,12vw,72px);line-height:.92;font-weight:800;margin:0;letter-spacing:-.03em}
+p{margin:0;line-height:1.45;max-width:60ch}
+.muted{opacity:.7}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{background:var(--ink);color:var(--paper);border:0;border-radius:999px;padding:14px 22px;font-weight:700;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.drop{border:3px dashed var(--ink);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:14px}
+.drop.on{background:var(--lemon)}
+ol{margin:0;padding-left:20px;line-height:1.55}
+label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+select,input{padding:12px;border-radius:12px;border:2px solid var(--ink);background:#fff}
+.err{color:#b00020;font-weight:700}
+#story{position:fixed;inset:0;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 22px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#bars{display:flex;gap:4px}
+#bars i{flex:1;height:4px;border-radius:2px;background:currentColor;opacity:.25}
+#bars i.d{opacity:1}
+#stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:560px;width:100%;margin:0 auto;overflow:auto;min-height:0}
+#stage.fresh{animation:rise .5s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#stage.fresh{animation:none}}
+.nav{display:flex;justify-content:space-between;align-items:center;max-width:560px;width:100%;margin:0 auto}
+.nav .btn{padding:10px 18px}
+.lead{font-size:20px;font-weight:700;margin:0}
+.big{font-size:clamp(84px,30vw,170px);line-height:.85;font-weight:800;letter-spacing:-.05em}
+.mid{font-size:clamp(40px,12vw,64px);line-height:.95;font-weight:800;letter-spacing:-.03em}
+.row{display:grid;grid-template-columns:1.6em 1fr auto;gap:4px 10px;align-items:center;font-weight:700}
+.row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n{font-variant-numeric:tabular-nums}
+.bar{grid-column:2/4;height:8px;border-radius:4px;background:currentColor;opacity:.9}
+.hours{display:flex;align-items:flex-end;gap:3px;height:140px}
+.hours i{flex:1;background:currentColor;border-radius:3px 3px 0 0;min-height:3px}
+.axis{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid currentColor;border-radius:999px;padding:6px 14px;font-weight:700}
+.split{display:flex;height:16px;border-radius:8px;overflow:hidden}
+.split b{display:block}
+</style></head>
+<body>
+<main class="setup" id="setup">
+<h1>Instagram Wrapped</h1>
+<p>Turn your Instagram message export into a year-in-review story. Everything runs in your browser; your messages never leave this page.</p>
+<div class="drop" id="drop">
+<div class="btns">
+<button class="btn" id="pickFiles">Choose zip or JSON files</button>
+<button class="btn alt" id="pickDir">Choose unzipped folder</button>
+</div>
+<p class="muted" id="status">Or drop your .zip here.</p>
+<input id="f1" type="file" multiple accept=".zip,.json" hidden>
+<input id="f2" type="file" webkitdirectory multiple hidden>
+</div>
+<ol class="muted">
+<li>In Instagram, open Accounts Center, then Your information and permissions, then Download your information.</li>
+<li>Pick Messages only, set the format to JSON, and request the download.</li>
+<li>When Instagram emails you the file, drop the zip here.</li>
+</ol>
+<div id="confirm" hidden>
+<label>You are<select id="me"></select></label><br>
+<label>Period<select id="yr"></select></label><br>
+<label>Leave out of most texted and reels bestie<input id="ex" value="legoose01, hm13.heic"></label><br>
+<button class="btn" id="go">Show my Wrapped</button>
+</div>
+<p class="err" id="err" role="alert"></p>
+</main>
+<section id="story" aria-live="polite">
+<div id="bars"></div>
+<div id="stage"></div>
+<div class="nav"><button class="btn alt" id="prev">Back</button><button class="btn alt" id="again">Start over</button><button class="btn" id="next">Next</button></div>
+</section>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString();
+const fix=s=>{if(typeof s!=='string')return '';for(let i=0;i<s.length;i++)if(s.charCodeAt(i)>255)return s;try{return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0)))}catch(e){return s}};
+const STOP=new Set(`the and you that this for are but not with have was just its it’s it's i'm im dont don't what like your yeah then they there from get got can will would how out all too about when who why one now has had she him her his them were been did does going really okay lol haha thats that's cant can't want know think see ill i'll ive i've yes yep nah also still much more some into than very only even back over any our let let's gonna wanna`.split(' '));
+let threads=[],me='',slides=[],idx=0,ex=[];
+
+async function collect(list){
+  const out=[];
+  for(const f of list){
+    const p=f.webkitRelativePath||f.name;
+    if(/\.zip$/i.test(f.name)){
+      const z=await JSZip.loadAsync(f);
+      for(const e of Object.values(z.files)) if(!e.dir&&/message_\d+\.json$/.test(e.name)) out.push({path:e.name,text:()=>e.async('string')});
+    } else if(/message_\d+\.json$/.test(p)) out.push({path:p,text:()=>f.text()});
+  }
+  return out;
+}
+async function ingest(list){
+  $('#err').textContent='';$('#status').textContent='Reading files…';
+  try{
+    const files=await collect([...list]);
+    const map={};
+    for(const f of files){try{const j=JSON.parse(await f.text());const k=f.path.replace(/[^/]+$/,'');(map[k]=map[k]||[]).push(j)}catch(e){}}
+    threads=Object.values(map).map(parts=>({
+      title:fix(parts[0].title)||'Unknown',
+      group:(parts[0].participants||[]).length>2,
+      msgs:parts.flatMap(p=>(p.messages||[]).map(m=>({t:m.timestamp_ms,s:fix(m.sender_name),c:m.content?fix(m.content):'',p:(m.photos||[]).length,v:(m.videos||[]).length,r:m.share&&/\/reels?\//.test(m.share.link||'')?1:0})))
+    })).filter(t=>t.msgs.length);
+    if(!threads.length)throw 0;
+    const seen={},years=new Set();
+    for(const t of threads){const ns=new Set(t.msgs.map(m=>m.s));ns.forEach(n=>seen[n]=(seen[n]||0)+1);t.msgs.forEach(m=>years.add(new Date(m.t).getFullYear()))}
+    const names=Object.keys(seen).sort((a,b)=>seen[b]-seen[a]).slice(0,8);
+    $('#me').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');
+    $('#yr').innerHTML='<option value="all">All time</option>'+[...years].sort((a,b)=>b-a).map(y=>`<option>${y}</option>`).join('');
+    $('#status').textContent=`Found ${threads.length} chats and ${fmt(threads.reduce((a,t)=>a+t.msgs.length,0))} messages.`;
+    $('#confirm').hidden=false;
+  }catch(e){$('#status').textContent='';$('#err').textContent='No message files found. Export Messages as JSON, then choose the zip, or the folder that contains your inbox.'}
+}
+
+function compute(y){
+  const inY=m=>y==='all'||new Date(m.t).getFullYear()==y;
+  const R={sent:0,recv:0,chats:[],hours:Array(24).fill(0),wd:Array(7).fill(0),days:{},words:{},emo:{},photos:0,vids:0};
+  for(const th of threads){
+    let s=0,r=0,rl=0;
+    for(const m of th.msgs){
+      if(!inY(m))continue;
+      if(m.s===me){
+        s++;const d=new Date(m.t);R.hours[d.getHours()]++;R.wd[d.getDay()]++;
+        const dn=Math.floor((m.t-d.getTimezoneOffset()*6e4)/864e5);R.days[dn]=(R.days[dn]||0)+1;
+        R.photos+=m.p;R.vids+=m.v;rl+=m.r;
+        if(m.c&&!/^(Reacted .* to your message|Liked a message)/.test(m.c)){
+          for(const w of m.c.toLowerCase().match(/[\p{L}']{3,}/gu)||[])if(!STOP.has(w))R.words[w]=(R.words[w]||0)+1;
+          for(const e of m.c.match(/\p{Extended_Pictographic}/gu)||[])R.emo[e]=(R.emo[e]||0)+1;
+        }
+      }else r++;
+    }
+    if(s+r)R.chats.push({title:th.title,group:th.group,s,r,rl,tot:s+r});
+  }
+  R.sent=R.chats.reduce((a,c)=>a+c.s,0);R.recv=R.chats.reduce((a,c)=>a+c.r,0);
+  R.chats.sort((a,b)=>b.tot-a.tot);
+  const dn=Object.keys(R.days).map(Number).sort((a,b)=>a-b);
+  let best=0,run=0,prev=null;
+  for(const d of dn){run=prev!==null&&d===prev+1?run+1:1;best=Math.max(best,run);prev=d}
+  R.streak=best;R.activeDays=dn.length;
+  const top=dn.reduce((a,d)=>R.days[d]>(R.days[a]??-1)?d:a,dn[0]);
+  R.busyDay=top!==undefined?{date:new Date(top*864e5).toLocaleDateString(undefined,{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}),n:R.days[top]}:null;
+  return R;
+}
+const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+
+function build(y){
+  const R=compute(y),label=y==='all'?'all time':y,S=[];
+  const C=['var(--pink)','var(--violet)','var(--orange)','var(--teal)','var(--lemon)','var(--pink)','var(--violet)','var(--orange)'];
+  const ink=['#fff','#fff','#17121f','#fff','#17121f','#fff','#fff','#17121f'];
+  const days=Math.max(1,R.activeDays);
+  S.push(`<p class="lead">Your Instagram Wrapped, ${esc(label)}</p><div class="big">${fmt(R.sent)}</div><p class="mid">messages sent</p>`);
+  S.push(`<p class="lead">Across ${fmt(R.chats.length)} chats you were in the thread for</p><div class="big">${fmt(R.sent+R.recv)}</div><p class="lead">messages. You wrote ${fmt(R.sent)} and received ${fmt(R.recv)}. On the ${fmt(days)} days you sent something, that averaged ${fmt(R.sent/days)} a day.</p>`);
+  const el=R.chats.filter(c=>!ex.some(x=>c.title.toLowerCase().includes(x))),t10=el.slice(0,10),mx=t10[0]?.tot||1;
+  S.push(`<p class="mid">Your top 10 chats</p>`+t10.map((c,i)=>`<div class="row"><span>${i+1}</span><span class="t">${esc(c.title)}${c.group?' (group)':''}</span><span class="n">${fmt(c.tot)}</span><span class="bar" style="width:${Math.max(3,c.tot/mx*100)}%;grid-column:2"></span></div>`).join(''));
+  const p=el.find(c=>!c.group);
+  if(p)S.push(`<p class="lead">Your most-messaged person</p><div class="mid">${esc(p.title)}</div><div class="big">${fmt(p.tot)}</div><p class="lead">messages together. You sent ${fmt(p.s)}, they sent ${fmt(p.r)}.</p><div class="split"><b style="width:${p.s/p.tot*100}%;background:currentColor"></b><b style="flex:1;background:currentColor;opacity:.3"></b></div>`);
+  const rb=[...el].sort((a,b)=>b.rl-a.rl)[0];
+  if(rb&&rb.rl)S.push(`<p class="lead">Your reels bestie</p><div class="mid">${esc(rb.title)}</div><div class="big">${fmt(rb.rl)}</div><p class="lead">reels sent their way.</p>`);
+  const ph=R.hours.indexOf(Math.max(...R.hours)),hm=Math.max(...R.hours,1),dnames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const kind=ph<5||ph>=22?'Night owl':ph<10?'Early bird':ph<18?'Daytime chatter':'Evening person';
+  const h12=h=>(h%12||12)+(h<12?' am':' pm');
+  S.push(`<p class="lead">When you message most</p><div class="mid">${kind}</div><div class="hours">${R.hours.map(v=>`<i style="height:${v/hm*100}%"></i>`).join('')}</div><div class="axis"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span></div><p class="lead">Your peak hour is ${h12(ph)}, and ${dnames[R.wd.indexOf(Math.max(...R.wd))]} is your busiest day of the week.</p>`);
+  const w=top(R.words,10),e=top(R.emo,6);
+  S.push(`<p class="lead">The words you lean on</p><div class="chips">${w.map(([k,v])=>`<span class="chip">${esc(k)} ${fmt(v)}</span>`).join('')||'<span class="chip">none yet</span>'}</div>`+(e.length?`<p class="lead">Your emoji</p><div class="mid">${e.map(x=>x[0]).join(' ')}</div>`:''));
+  S.push(`<p class="lead">Longest streak</p><div class="big">${R.streak}</div><p class="mid">days in a row</p>`+(R.busyDay?`<p class="lead">Your biggest day was ${esc(R.busyDay.date)}, with ${fmt(R.busyDay.n)} messages sent.</p>`:'')+`<p class="lead">You also sent ${fmt(R.photos)} photos and ${fmt(R.vids)} videos.</p>`);
+  S.push(`<p class="mid">${fmt(R.sent)} messages, ${fmt(R.chats.length)} chats, ${R.streak} day streak.</p><p class="lead">${t10[0]?`${esc(t10[0].title)} was your number one.`:''}</p>`);
+  return S.map((h,i)=>({h,bg:C[i%C.length],fg:ink[i%ink.length]}));
+}
+function show(i){
+  idx=Math.max(0,Math.min(slides.length-1,i));
+  const s=slides[idx],st=$('#story');
+  st.style.background=s.bg;st.style.color=s.fg;
+  $('#bars').innerHTML=slides.map((_,j)=>`<i class="${j<=idx?'d':''}"></i>`).join('');
+  const g=$('#stage');g.classList.remove('fresh');void g.offsetWidth;g.classList.add('fresh');g.innerHTML=s.h;
+  $('#prev').style.visibility=idx?'visible':'hidden';
+  $('#next').style.visibility=idx<slides.length-1?'visible':'hidden';
+  document.querySelectorAll('#story .btn').forEach(b=>{b.style.color=s.fg;b.style.borderColor=s.fg;b.style.background=b.id==='next'?s.fg:'transparent';if(b.id==='next')b.style.color=s.bg});
+}
+$('#pickFiles').onclick=()=>$('#f1').click();
+$('#pickDir').onclick=()=>$('#f2').click();
+$('#f1').onchange=e=>ingest(e.target.files);
+$('#f2').onchange=e=>ingest(e.target.files);
+const dz=$('#drop');
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};
+dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');ingest(e.dataTransfer.files)};
+$('#go').onclick=()=>{me=$('#me').value;ex=$('#ex').value.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);slides=build($('#yr').value);$('#setup').style.display='none';$('#story').style.display='flex';show(0)};
+$('#next').onclick=()=>show(idx+1);
+$('#prev').onclick=()=>show(idx-1);
+$('#again').onclick=()=>{$('#story').style.display='none';$('#setup').style.display='flex'};
+$('#stage').onclick=e=>show(e.clientX<innerWidth/3?idx-1:idx+1);
+addEventListener('keydown',e=>{if($('#story').style.display==='flex'){if(e.key==='ArrowRight')show(idx+1);if(e.key==='ArrowLeft')show(idx-1)}});
+</script>
+</body></html>
