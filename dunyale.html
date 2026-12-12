@@ -139,7 +139,7 @@ $('#names').innerHTML=P.map(i=>`<option value="${D[i].n}">`).join('');
 const hex=h=>{h=h.trim().replace('#','');if(h.length===3)h=[...h].map(x=>x+x).join('');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 let STOPS=[];
 let COL={};
-function readCols(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();COL={sea:g('--sea'),land:g('--land'),dead:g('--dead'),line:g('--line'),adj:g('--adj'),win:g('--win'),bg:g('--bg')};COL.lr=hex(COL.land);STOPS=[[.35,hex(g('--h1'))],[.7,hex(g('--h2'))],[1,hex(g('--h3'))]]}
+function readCols(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();COL={sea:g('--sea'),land:g('--land'),dead:g('--dead'),line:g('--line'),adj:g('--adj'),win:g('--win'),bg:g('--bg'),ink:g('--ink'),mut:g('--mut')};COL.lr=hex(COL.land);STOPS=[[.35,hex(g('--h1'))],[.7,hex(g('--h2'))],[1,hex(g('--h3'))]]}
 function ramp(w){let a=[0,COL.lr];for(const b of STOPS){if(w<=b[0]){const t=(w-a[0])/(b[0]-a[0]);return'rgb('+[0,1,2].map(k=>Math.round(a[1][k]+(b[1][k]-a[1][k])*t))+')'}a=b}return'rgb('+a[1]+')'}
 const hw=d=>.1+.9*Math.pow(1-Math.min(d,12000)/12000,1.6);
 /* maths */
@@ -228,6 +228,9 @@ new ResizeObserver(()=>{if(mode==='ont')drawOnt()}).observe($('#ov'));
 const ssvg=$('#ssvg'),sproj=d3.geoMercator(),spath=d3.geoPath(sproj);
 const sost=new Map();let soWin=-1;
 let soTransform=d3.zoomIdentity;
+/* Mystery pool: real towns and cities only. Neighbourhoods, hamlets and
+   localities still count as guesses, they just cannot be the answer. */
+const SOTOWNS=SO.map((o,i)=>['city','town','village','suburb'].includes(o.ty)?i:-1).filter(i=>i>=0);
 const SOHALO={city:6,town:4,suburb:3.5,village:2.5,neighbourhood:1.8,hamlet:1.5,locality:1.5};
 function soHighlight(i,fill,opacity){
  const shape=SOSHAPES[i];
@@ -239,7 +242,7 @@ function soHighlight(i,fill,opacity){
 function soLabel(i,fill){
  const p=sproj(SO[i].c);if(!p)return '';
  const k=soTransform.k;
- return '<text data-y="'+p[1].toFixed(1)+'" x="'+p[0].toFixed(1)+'" y="'+(p[1]-6/k).toFixed(1)+'" text-anchor="middle" font-size="'+(12/k).toFixed(2)+'" fill="'+fill+'" stroke="'+COL.bg+'" stroke-width="'+(3/k).toFixed(2)+'" paint-order="stroke" pointer-events="none">'+SO[i].n+'</text>'}
+ return '<text data-y="'+p[1].toFixed(1)+'" x="'+p[0].toFixed(1)+'" y="'+(p[1]-6/k).toFixed(1)+'" text-anchor="middle" font-size="'+(12/k).toFixed(2)+'" font-weight="500" fill="'+fill+'" stroke="'+COL.bg+'" stroke-width="'+(2.5/k).toFixed(2)+'" paint-order="stroke" pointer-events="none">'+SO[i].n+'</text>'}
 function drawSole(){const r=$('#sv').getBoundingClientRect();if(!r.width)return;
  sproj.fitExtent([[8,8],[r.width-8,r.height-8]],SOBOUND);
  ssvg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
@@ -255,7 +258,7 @@ function drawSole(){const r=$('#sv').getBoundingClientRect();if(!r.width)return;
  s+='</g><path d="'+spath(SOBOUND)+'" fill="none" stroke="'+COL.line+'" stroke-width="1" vector-effect="non-scaling-stroke"/></g>';
  ssvg.innerHTML=s}
 const soZoom=d3.zoom().scaleExtent([1,40]).on('zoom',e=>{soTransform=e.transform;
- const g=document.getElementById('soleG');if(!g)return;g.setAttribute('transform',soTransform);g.querySelectorAll('text').forEach(t=>{t.setAttribute('font-size',12/soTransform.k);t.setAttribute('stroke-width',3/soTransform.k);t.setAttribute('y',(+t.dataset.y)-6/soTransform.k)})});
+ const g=document.getElementById('soleG');if(!g)return;g.setAttribute('transform',soTransform);g.querySelectorAll('text').forEach(t=>{t.setAttribute('font-size',12/soTransform.k);t.setAttribute('stroke-width',2.5/soTransform.k);t.setAttribute('y',(+t.dataset.y)-6/soTransform.k)})});
 d3.select(ssvg).call(soZoom);
 $('#soZoomIn').onclick=()=>d3.select(ssvg).transition().duration(250).call(soZoom.scaleBy,1.6);
 $('#soZoomOut').onclick=()=>d3.select(ssvg).transition().duration(250).call(soZoom.scaleBy,1/1.6);
@@ -279,8 +282,11 @@ function ontReadout(g,extra){const k=Math.round(g.b/45)%8;return`<b>${ON[g.i].n}
 const somk=i=>({i,d:sodist(i,soTarget),b:sobear(i,soTarget)});
 const soPlace=o=>o.ty+' · '+o.pa+(o.rg?', '+o.rg:'');
 const soRegion=o=>o.rg||o.pa;
+const SOPARENT={};SO.forEach(o=>{if(o.n===o.pa)SOPARENT[o.n]=o.ty});
+Object.assign(SOPARENT,{Oakville:'town',Newmarket:'town',Mono:'township',Puslinch:'township'});
 function soMatch(i){const g=SO[i],t=SO[soTarget],gp=g.pa.split(' / '),tp=t.pa.split(' / ');
- if(gp.some(x=>tp.includes(x)))return{label:'right town/city',place:gp.find(x=>tp.includes(x))};
+ if(gp.some(x=>tp.includes(x))){const place=gp.find(x=>tp.includes(x)),ty=SOPARENT[place];
+  return{label:['city','town','township'].includes(ty)?'right '+ty:'right town/city',place}}
  if(soRegion(g)===soRegion(t))return{label:'right region',place:soRegion(g)};
  return null}
 function soClosest(){if(!soGuesses.length)return'';const b=soGuesses.reduce((a,x)=>x.d<a.d?x:a);return`<div class="stats">Closest so far: <span style="color:var(--ink)">${SO[b.i].n}</span> · ${fmt(b.d)} km</div>`}
@@ -307,8 +313,8 @@ over=true;if(!gu)found++;const n=guesses.length;
 const tiles=()=>[...document.querySelectorAll('#flag .t')];
 function newRound(){if(mode==='sole'){soGuesses=[];soOver=false;soWin=-1;sost.clear();soTransform=d3.zoomIdentity;d3.select(ssvg).call(soZoom.transform,d3.zoomIdentity);$('.legend').hidden=true;ready(true);
   $('#inp').placeholder='Type a town, city or community';$('#names').innerHTML=SO.map(o=>`<option value="${o.q||o.n}">`).join('');
-  soTarget=Math.random()*SO.length|0;
-  show('<b>Mystery community</b><div class="big">?<span class="u">guess the community</span></div><div class="stats">Waterloo and Kitchener to Hamilton, Toronto eastern limit, up to Barrie, Orillia and Lagoon City. Right town/city and right region are flagged.</div>');
+  soTarget=SOTOWNS[Math.random()*SOTOWNS.length|0];
+  show('<b>Mystery town</b><div class="big">?<span class="u">guess the town</span></div><div class="stats">Waterloo and Kitchener to Hamilton, Toronto eastern limit, up to Barrie, Orillia and Lagoon City. The mystery is a city, town, village or suburb. Communities still count as guesses.</div>');
   renderList();msg('');drawSole();stats();return}
  if(mode==='ont'){ontGuesses=[];ontOver=false;ontWin=-1;ost.clear();$('.legend').hidden=true;ready(true);
  $('#inp').placeholder='Type a city, town, region or county';$('#names').innerHTML=ON.map(o=>`<option value="${o.n}">`).join('');
@@ -354,7 +360,7 @@ function soGuess(i){if(soOver)return;if(soGuesses.some(g=>g.i===i)){msg(SO[i].n+
  const g=somk(i);soGuesses.unshift(g);soTotal++;if(i===soTarget){finish(false);return}
  sost.set(i,{w:sohw(g.d)});drawSole();msg('');
  const k=Math.round(g.b/45)%8,c=CMP[k],m=soMatch(i);
- show(soReadout(g,`Mystery community is ${c.length===1?'due ':'to the '}${c} of ${SO[i].n}.${m?` You're in the ${m.label} (${m.place}).`:''}`));renderList();stats()}
+ show(soReadout(g,`Mystery town is ${c.length===1?'due ':'to the '}${c} of ${SO[i].n}.${m?` You're in the ${m.label} (${m.place}).`:''}`));renderList();stats()}
 const sonorm=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function soFind(v){const hits=[];SO.forEach((o,i)=>{if(sonorm(o.n)===v||sonorm(o.q||o.n)===v||(o.k||[]).some(k=>sonorm(k)===v))hits.push(i)});return hits}
 /* pakistan trivia (level 2) */
@@ -401,7 +407,7 @@ const raw=$('#inp').value.trim(),v=raw.toLowerCase();if(!v)return;const nm=(ALIA
  $('#inp').value='';guess(i)}
 $('#go').onclick=submit;$('#inp').onkeydown=e=>{if(e.key==='Enter')submit()};
 $('#next').onclick=newRound;$('#giveup').onclick=()=>{if(mode==='sole'){if(!soOver)finish(true);return}if(mode==='ont'){if(!ontOver)finish(true);return}if(mode==='pak'){if(pakLevel===1&&!pakOver)finish(true);return}if(!over)finish(true)};
-function setMode(m){mode=m;$('#gv').hidden=m!=='globe';$('#fv').hidden=m!=='flag';$('#mv').hidden=m!=='map';$('#pv').hidden=!(m==='pak'&&pakLevel===1);$('#tv').hidden=!(m==='pak'&&pakLevel===2);$('#ov').hidden=m!=='ont';$('#sv').hidden=m!=='sole';$('#plv').hidden=m!=='pak';$('#guessrow').style.display=(m==='pak'&&pakLevel===2)?'none':'flex';$('#mG').classList.toggle('on',m==='globe');$('#mF').classList.toggle('on',m==='flag');$('#mM').classList.toggle('on',m==='map');$('#modeSel').value=['pak','ont','sole'].includes(m)?m:'';$('#modeSel').classList.toggle('on',['pak','ont','sole'].includes(m));$('#next').textContent=m==='globe'?'↻ New country':m==='flag'?'↻ New flag':m==='map'?'↻ New map':m==='sole'?'↻ New community':m==='ont'?'↻ New place':pakLevel===2?'↻ New quiz':'↻ New tehsil';newRound()}
+function setMode(m){mode=m;$('#gv').hidden=m!=='globe';$('#fv').hidden=m!=='flag';$('#mv').hidden=m!=='map';$('#pv').hidden=!(m==='pak'&&pakLevel===1);$('#tv').hidden=!(m==='pak'&&pakLevel===2);$('#ov').hidden=m!=='ont';$('#sv').hidden=m!=='sole';$('#plv').hidden=m!=='pak';$('#guessrow').style.display=(m==='pak'&&pakLevel===2)?'none':'flex';$('#mG').classList.toggle('on',m==='globe');$('#mF').classList.toggle('on',m==='flag');$('#mM').classList.toggle('on',m==='map');$('#modeSel').value=['pak','ont','sole'].includes(m)?m:'';$('#modeSel').classList.toggle('on',['pak','ont','sole'].includes(m));$('#next').textContent=m==='globe'?'↻ New country':m==='flag'?'↻ New flag':m==='map'?'↻ New map':m==='sole'?'↻ New town':m==='ont'?'↻ New place':pakLevel===2?'↻ New quiz':'↻ New tehsil';newRound()}
 $('#mG').onclick=()=>setMode('globe');$('#mF').onclick=()=>setMode('flag');$('#mM').onclick=()=>setMode('map');$('#modeSel').onchange=e=>{if(e.target.value)setMode(e.target.value)};
 function setPakLevel(l){pakLevel=l;$('#pl1').classList.toggle('on',l===1);$('#pl2').classList.toggle('on',l===2);if(mode==='pak')setMode('pak')}
 $('#pl1').onclick=()=>setPakLevel(1);$('#pl2').onclick=()=>setPakLevel(2);
