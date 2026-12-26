@@ -78,6 +78,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .l.on{opacity:1;filter:none;transform:none}
 .l.past{opacity:.26}
 .l .tr{display:block;font-size:.5em;font-weight:500;opacity:.62;line-height:1.4;margin-top:.3em}
+.l .ur{display:block;font-size:.62em;font-weight:600;opacity:.78;line-height:1.9;margin-top:.15em;direction:rtl;text-align:left;unicode-bidi:plaintext}
 #transBtn{align-self:flex-end;margin:0 0 10px;padding:9px 16px;border:1px solid rgba(255,255,255,.28);border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font:600 15px/1 inherit;cursor:pointer}
 #transBtn.on{background:#fff;color:#111;border-color:#fff}
 .dots{letter-spacing:.25em}
@@ -516,6 +517,47 @@ function normTitle(s){return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').tr
    it the moment it opens so it is already warm by the time a song is playing. */
 const PROXY_URL='https://caraoke-lyrics-proxy.onrender.com';
 function wakeProxy(){try{fetch(PROXY_URL+'/health',{signal:AbortSignal.timeout(10000)}).catch(()=>{})}catch(e){}}
+const URDU_RE=/[\u0600-\u06FF]/;
+const hasUrdu=s=>URDU_RE.test(s||'');
+/* Attach Urdu script lines to Roman lines by nearest timestamp, so an Urdu
+   song shows its Urdu lyrics under the transliteration. */
+function mergeUrdu(lines,urduLines){
+  const used=new Set();
+  for(const l of lines){
+    if(!l.text||hasUrdu(l.text))continue;
+    let best=-1,bestD=2.5;
+    urduLines.forEach((u,i)=>{if(used.has(i)||!u.text)return;
+      const d=Math.abs(u.t-l.t);if(d<bestD){bestD=d;best=i}});
+    if(best>=0){used.add(best);l.urdu=urduLines[best].text}
+  }
+  return lines;
+}
+/* Some Urdu songs only exist in Roman transliteration (SEHER on YouTube
+   Music, for one). Transliterate those lines to Urdu script so the Urdu
+   lyrics still show. Cached per line in localStorage. */
+async function transliterateUrdu(lines){
+  let cache={};try{cache=JSON.parse(localStorage.getItem('klurdu')||'{}')}catch(e){}
+  const todo=lines.filter(l=>l.text&&!l.urdu&&!hasUrdu(l.text));
+  await Promise.all(todo.map(async l=>{
+    if(cache[l.text]){l.urdu=cache[l.text];return}
+    try{
+      const q=new URLSearchParams({text:l.text,itc:'ur-t-i0-und',num:1,cp:0,cs:1,ie:'utf-8',oe:'utf-8',app:'test'});
+      const r=await fetch('https://inputtools.google.com/request?'+q);
+      const j=await r.json();
+      const out=j&&j[1]&&j[1][0]&&j[1][0][1]&&j[1][0][1][0];
+      if(out&&hasUrdu(out)){l.urdu=out;cache[l.text]=out}
+    }catch(e){/* offline or blocked: Roman line still shows */}
+  }));
+  try{localStorage.setItem('klurdu',JSON.stringify(cache))}catch(e){}
+  return lines;
+}
+async function addUrdu(lines,t){
+  if(!lines||!lines.length)return lines;
+  if(lines.some(l=>l.urdu||hasUrdu(l.text)))return lines;
+  const names=[...(t.artists||[]),t.artist].filter(Boolean).map(a=>a.toLowerCase());
+  if(!names.some(n=>TRANS_ARTISTS.some(a=>n.includes(a))))return lines;
+  return transliterateUrdu(lines);
+}
 async function getLyrics(t){
   /* LRCLIB search is picky about the artist string, and Spotify titles often carry
      a suffix the lyrics entry does not have — so try each artist, then the bare
@@ -529,14 +571,24 @@ async function getLyrics(t){
      used to accept a different song with a short or generic title ("You" got
      "Wife You", "Sajna" got "Sajna Ve Sajna"). */
   const titleOK=x=>{const n=normTitle(cleanTitle(x.trackName));return titles.some(ti=>normTitle(ti)===n)};
+  let primary=null;
   for(const q of qs){
     let j;try{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(q));j=await r.json()}catch(e){continue}
     if(!j||!j.length)continue;
     const durOK=x=>!t.durationMs||Math.abs((x.duration||0)*1000-t.durationMs)<4000;
     const artOK=x=>x.artistName&&artists.some(a=>x.artistName.toLowerCase().includes(a.toLowerCase()));
-    const hit=j.find(x=>x.syncedLyrics&&titleOK(x)&&durOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&artOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&q.artist_name);
-    if(hit)return parseLrc(hit.syncedLyrics);
+    const ok=x=>x.syncedLyrics&&titleOK(x)&&(durOK(x)||artOK(x)||q.artist_name);
+    if(!primary){
+      const hit=j.find(x=>x.syncedLyrics&&titleOK(x)&&durOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&artOK(x))||j.find(x=>x.syncedLyrics&&titleOK(x)&&q.artist_name);
+      if(hit)primary=parseLrc(hit.syncedLyrics);
+    }
+    if(primary){
+      if(primary.some(l=>hasUrdu(l.text)))return primary;
+      const urduHit=j.find(x=>ok(x)&&hasUrdu(x.syncedLyrics));
+      if(urduHit)return mergeUrdu(primary,parseLrc(urduHit.syncedLyrics));
+    }
   }
+  if(primary)return addUrdu(primary,t);
   /* LRCLIB does not have some songs at all (SEHER has no entries). Fall back to
      the lyrics proxy, which gets timed lyrics from YouTube Music. */
   const dur=t.durationMs?String(Math.round(t.durationMs/1000)):'';
@@ -545,7 +597,7 @@ async function getLyrics(t){
       const r=await fetch(PROXY_URL+'/lyrics?'+new URLSearchParams({track_name:ti,artist_name:a,...(dur?{duration:dur}:{})}));
       if(!r.ok)continue;
       const j=await r.json();
-      if(j&&j.syncedLyrics)return parseLrc(j.syncedLyrics);
+      if(j&&j.syncedLyrics)return addUrdu(parseLrc(j.syncedLyrics),t);
     }catch(e){/* proxy down or still waking: no synced lyrics for this song */}
   }
   return null;
@@ -603,7 +655,8 @@ function build(){
   const box=$('lines');box.innerHTML='';els=[];cur=-2;scrollY=0;scrollTarget=0;box.style.transform='translateY(0)';
   if(lyrics.length)setLyrMsg('');
   lyrics.forEach((l,i)=>{const d=document.createElement('div');d.className='l';
-    if(l.text){d.textContent=l.text}else{d.textContent='•••';d.classList.add('dots')}
+    if(l.text){d.textContent=l.text;if(hasUrdu(l.text))d.dir='rtl'}else{d.textContent='•••';d.classList.add('dots')}
+    if(l.urdu&&l.urdu!==l.text){const u=document.createElement('div');u.className='ur';u.lang='ur';u.textContent=l.urdu;d.appendChild(u)}
     if(showTrans&&trans){const tr=trans[Math.round(l.t*100)/100];if(tr){const s=document.createElement('div');s.className='tr';s.textContent=tr;d.appendChild(s)}}
     d.onclick=()=>{userOff+=l.t-pos()+.05};
     box.appendChild(d);els.push(d)});
