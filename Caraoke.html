@@ -23,16 +23,16 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-#bg{position:fixed;inset:-15%;background:center/cover no-repeat;filter:blur(48px) saturate(1.2) brightness(.5);transition:background-image .8s,opacity .8s;opacity:.85;transform:translateZ(0)}
+#bg{position:fixed;inset:-15%;background:center/cover no-repeat;filter:blur(48px) saturate(1.25) brightness(.52);transition:opacity 1.1s cubic-bezier(.22,.8,.25,1);opacity:.85;transform:translateZ(0)}
 #shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(16,18,32,.35),rgba(16,18,32,.6))}
 #layout{position:fixed;inset:0;z-index:2;display:flex;gap:4.5vmax;align-items:flex-start;
   padding:max(4vmin,20px) max(5vmin,24px);max-width:1400px;margin:0 auto}
 #artWrap{flex:0 0 auto}
 #art{width:min(44vmax,60vmin);height:min(44vmax,60vmin);max-width:600px;max-height:600px;border-radius:14px;
-  background:#232742 center/cover;box-shadow:0 24px 70px rgba(0,0,0,.55);cursor:pointer;transition:transform .35s ease,opacity .5s ease}
-#controlsPane:not([hidden]),#lyricsPane:not([hidden]),#queuePane:not([hidden]){animation:paneIn .45s cubic-bezier(.22,.8,.25,1)}
-@keyframes paneIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.tbtn,.iconbtn{transition:transform .15s ease,opacity .15s ease}
+  background:#232742 center/cover;box-shadow:0 24px 70px rgba(0,0,0,.55);cursor:pointer;transition:transform .55s cubic-bezier(.22,.8,.25,1),opacity .8s cubic-bezier(.22,.8,.25,1)}
+#controlsPane:not([hidden]),#lyricsPane:not([hidden]),#queuePane:not([hidden]){animation:paneIn .6s cubic-bezier(.22,.8,.25,1)}
+@keyframes paneIn{from{opacity:0;transform:translateY(14px) scale(.995)}to{opacity:1;transform:none}}
+.tbtn,.iconbtn{transition:transform .3s cubic-bezier(.22,.8,.25,1),opacity .3s ease,background .3s ease}
 .tbtn:active,.iconbtn:active{transform:scale(.9)}
 #right{flex:1;min-width:0;display:flex;flex-direction:column;gap:2.2vmin;min-height:0;align-self:stretch;justify-content:center}
 #controlsPane{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
@@ -74,17 +74,28 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   -webkit-mask-image:linear-gradient(transparent 0,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent 0,#000 14%,#000 86%,transparent)}
 #lines{position:absolute;left:0;right:0;top:0;will-change:transform}
 .l{font-weight:750;font-size:clamp(24px,4.2vmin,46px);line-height:1.22;letter-spacing:-.01em;margin:0 0 2.6vmin;
-  transition:opacity .5s cubic-bezier(.22,.8,.25,1),transform .5s cubic-bezier(.22,.8,.25,1);transform-origin:left center;transform:scale(.94);opacity:.38;filter:blur(3px);cursor:pointer}
+  transition:opacity .75s cubic-bezier(.22,.8,.25,1),transform .75s cubic-bezier(.22,.8,.25,1);transform-origin:left center;transform:scale(.94);opacity:.38;cursor:pointer}
 .l.on{opacity:1;filter:none;transform:none}
 .l.past{opacity:.26}
 .l .tr{display:block;font-size:.5em;font-weight:500;opacity:.62;line-height:1.4;margin-top:.3em}
 .l .ur{display:block;font-size:.62em;font-weight:600;opacity:.78;line-height:1.9;margin-top:.15em;direction:rtl;text-align:left;unicode-bidi:plaintext}
-#transBtn{align-self:flex-end;margin:0 0 10px;padding:9px 16px;border:1px solid rgba(255,255,255,.28);border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font:600 15px/1 inherit;cursor:pointer}
-#transBtn.on{background:#fff;color:#111;border-color:#fff}
+#lyrTools{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+#langSeg{display:flex;flex:1;padding:2px;border-radius:10px;background:rgba(118,118,128,.26);backdrop-filter:blur(18px) saturate(1.6)}
+#langSeg button{flex:1;border:0;background:none;color:rgba(255,255,255,.75);font:600 13px/1 inherit;
+  padding:8px 4px;border-radius:8px;cursor:pointer;transition:background .35s cubic-bezier(.22,.8,.25,1),color .35s}
+#langSeg button.on{background:rgba(255,255,255,.92);color:#111;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#transBtn{padding:9px 16px;border:0;border-radius:999px;background:rgba(118,118,128,.3);backdrop-filter:blur(18px) saturate(1.6);color:#fff;font:600 14px/1 inherit;cursor:pointer;transition:background .35s,color .35s}
+#transBtn.on{background:#fff;color:#111}
+body[data-lang="english"] .l .ur{display:none}
+body[data-lang="urdu"] .l.has-ur .main{display:none}
+body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
 .dots{letter-spacing:.25em}
-#reauth{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:40;background:#262a3d;border:1px solid rgba(255,255,255,.2);
-  color:#fff;font:inherit;font-size:15px;padding:12px 20px;border-radius:999px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;animation:paneIn .3s ease}
-#reauth.show{display:block}
+#reauth{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px);z-index:40;
+  background:rgba(40,40,46,.66);backdrop-filter:blur(22px) saturate(1.7);border:.5px solid rgba(255,255,255,.16);
+  color:#fff;font:inherit;font-size:14px;font-weight:600;padding:11px 18px;border-radius:999px;cursor:pointer;
+  box-shadow:0 10px 34px rgba(0,0,0,.4);opacity:0;pointer-events:none;
+  transition:opacity .45s cubic-bezier(.22,.8,.25,1),transform .45s cubic-bezier(.22,.8,.25,1)}
+#reauth.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #queuePane{flex:1;min-height:0;display:flex;flex-direction:column}
 #pills{display:flex;gap:10px;padding:.4vmin 0 1.4vmin}
 .pill{flex:1;min-height:52px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s}
@@ -108,30 +119,73 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #qSearch::placeholder{color:var(--dim)}
 #lyrMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 8vmin;font-size:clamp(16px,2.4vmin,22px);color:var(--dim);font-weight:600;pointer-events:none}
 #lyrMsg:empty{display:none}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);z-index:40;background:#262a3d;border:1px solid rgba(255,255,255,.2);color:#fff;font-size:15px;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-#menu{position:fixed;top:12px;right:12px;z-index:30;background:#262a3d;border:1px solid rgba(255,255,255,.14);border-radius:14px;
-  padding:6px;min-width:220px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none}
-#menu.open{display:block}
-#menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;font:inherit;font-size:16px;padding:13px 14px;border-radius:9px;cursor:pointer}
-#menu button:hover{background:rgba(255,255,255,.1)}
-#setup{position:fixed;inset:0;z-index:20;background:#0c0c10ee;backdrop-filter:blur(20px);display:none;overflow:auto;padding:4vmax}
-#setup.open{display:block}
-#setup form{max-width:560px;margin:0 auto;display:grid;gap:14px;font-size:16px}
-#setup h2{margin:0;font-size:26px}
-#setup label{display:grid;gap:6px;color:var(--dim)}
-#setup input,#setup select{font:inherit;padding:12px 14px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff12;color:#fff}
-#setup p{margin:0;color:var(--dim);font-size:14px;line-height:1.45}
-#setup .row{display:flex;gap:10px;flex-wrap:wrap}
-#setup .src{display:grid;gap:10px}
-#setup .src button{padding:16px 18px;border-radius:14px;border:2px solid #ffffff2e;background:#ffffff10;font-size:17px;text-align:left;min-height:56px}
-#setup .src button.sel{border-color:#fff;background:#ffffff26}
-#setup .row button{font:inherit;color:inherit;background:#ffffff1f;border:0;border-radius:999px;padding:12px 20px;font-size:16px;cursor:pointer;min-height:48px}
+#toast{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px) scale(.97);z-index:40;background:rgba(40,40,46,.7);backdrop-filter:blur(22px) saturate(1.7);border:.5px solid rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:550;padding:11px 18px;border-radius:999px;opacity:0;transition:opacity .45s cubic-bezier(.22,.8,.25,1),transform .45s cubic-bezier(.22,.8,.25,1);pointer-events:none;white-space:nowrap;box-shadow:0 10px 34px rgba(0,0,0,.4)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+#menu{position:fixed;top:max(64px,env(safe-area-inset-top));right:18px;z-index:30;min-width:230px;
+  background:rgba(38,38,44,.72);backdrop-filter:blur(26px) saturate(1.8);border:.5px solid rgba(255,255,255,.16);
+  border-radius:16px;padding:5px;box-shadow:0 16px 46px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;pointer-events:none;
+  transition:opacity .4s cubic-bezier(.22,.8,.25,1),transform .4s cubic-bezier(.22,.8,.25,1)}
+#menu.open{opacity:1;transform:none;pointer-events:auto}
+#menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;font:inherit;font-size:16px;
+  padding:12px 14px;border-radius:11px;cursor:pointer}
+#menu button+button{border-top:.5px solid rgba(255,255,255,.12);border-radius:0 0 11px 11px}
+#menu button:active{background:rgba(255,255,255,.14)}
+#setup{position:fixed;inset:0;z-index:20;background:rgba(10,10,14,.44);backdrop-filter:blur(26px) saturate(1.5);
+  display:flex;align-items:flex-end;justify-content:center;overflow:auto;
+  opacity:0;pointer-events:none;transition:opacity .5s cubic-bezier(.22,.8,.25,1)}
+#setup.open{opacity:1;pointer-events:auto}
+#setup form{width:min(560px,100%);display:grid;gap:16px;font-size:16px;
+  background:rgba(30,30,36,.78);backdrop-filter:blur(30px) saturate(1.8);
+  border:.5px solid rgba(255,255,255,.16);border-bottom:0;border-radius:26px 26px 0 0;
+  padding:14px 24px max(26px,env(safe-area-inset-bottom));box-shadow:0 -14px 50px rgba(0,0,0,.45);
+  transform:translateY(26px);transition:transform .55s cubic-bezier(.22,.8,.25,1)}
+#setup.open form{transform:none}
+#setup form::before{content:"";justify-self:center;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.32);margin-bottom:2px}
+#setup h2{margin:0;font-size:23px;font-weight:700;letter-spacing:-.01em}
+#setup label{display:grid;gap:7px;color:var(--dim);font-size:14px;font-weight:600}
+#setup input,#setup select{font:inherit;font-size:16px;padding:12px 14px;border-radius:11px;border:0;
+  background:rgba(118,118,128,.26);color:#fff;outline:none}
+#setup input:focus{background:rgba(118,118,128,.38)}
+#setup p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.5}
+#setup .row{display:flex;gap:10px}
+#setup .src{display:grid;gap:2px;background:rgba(118,118,128,.18);border-radius:14px;padding:3px}
+#setup .src button{padding:13px 16px;border-radius:11px;border:0;background:none;color:rgba(255,255,255,.85);
+  font:inherit;font-size:15.5px;font-weight:550;text-align:left;cursor:pointer;
+  transition:background .4s cubic-bezier(.22,.8,.25,1),color .4s}
+#setup .src button.sel{background:rgba(255,255,255,.94);color:#111;box-shadow:0 3px 12px rgba(0,0,0,.28)}
+#setup .row button{flex:1;font:inherit;font-weight:650;color:#fff;background:rgba(118,118,128,.32);
+  border:0;border-radius:13px;padding:14px 20px;font-size:16px;cursor:pointer;min-height:50px;
+  transition:transform .3s cubic-bezier(.22,.8,.25,1),opacity .3s}
+#setup .row button[type=submit]{background:#fff;color:#111}
+#setup .row button:active{transform:scale(.97);opacity:.85}
+@media (min-width:761px){#setup{align-items:center;padding:24px}
+  #setup form{border-radius:26px;border-bottom:.5px solid rgba(255,255,255,.16)}}
 @media (max-width:760px),(orientation:portrait) and (max-width:1100px){
-  #layout{flex-direction:column;gap:3vmin;padding:max(3vmin,16px) 5vmin;justify-content:flex-start;align-items:center;overflow:auto}
-  #art{width:min(58vmin,340px);height:min(58vmin,340px)}
-  #right{width:100%;flex:1}
-  #lyricsPane,#queuePane{min-height:46vh}
+  /* Apple Music Now Playing proportions: art nearly edge to edge, then meta,
+     progress, transport, volume, bottom icons, in one column. */
+  #layout{flex-direction:column;gap:26px;padding:max(28px,env(safe-area-inset-top)) 26px max(18px,env(safe-area-inset-bottom));
+    justify-content:flex-start;align-items:stretch;overflow:hidden}
+  #artWrap{display:flex;justify-content:center}
+  #art{width:min(calc(100vw - 52px),44dvh);height:min(calc(100vw - 52px),44dvh);border-radius:12px;
+    box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  #right{width:100%;flex:1;gap:18px}
+  #title{font-size:21px;font-weight:650}
+  #artist{font-size:20px;margin-top:1px}
+  #topBtns .iconbtn{min-width:44px;min-height:44px;padding:6px}
+  #controlsPane{justify-content:space-between;padding:6px 0 2px}
+  #prog{height:5px}
+  #times{font-size:12px;margin-top:7px}
+  #transport{gap:44px;padding:0}
+  #play{min-width:72px;min-height:72px}
+  #play svg{width:56px;height:56px}
+  .tbtn{min-width:56px;min-height:56px;padding:8px}
+  .tbtn svg{width:40px;height:40px}
+  #vol{height:5px}
+  #vol::-webkit-slider-thumb{width:26px;height:26px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  #bottomBar .iconbtn{min-width:48px;min-height:48px;padding:8px}
+  #lyricsPane,#queuePane{min-height:0}
+  .l{font-size:clamp(26px,7.4vw,34px)}
   #devName{max-width:44vw}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -179,7 +233,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
     </div>
 
     <div id="lyricsPane" hidden>
-      <button type="button" id="transBtn" hidden>Translate</button>
+      <div id="lyrTools">
+        <div id="langSeg" role="group" aria-label="Lyric language">
+          <button type="button" data-lang="both">English + Urdu</button>
+          <button type="button" data-lang="english">English</button>
+          <button type="button" data-lang="urdu">Urdu</button>
+        </div>
+        <button type="button" id="transBtn" hidden>Translate</button>
+      </div>
       <div id="stage"><div id="lines"></div><div id="lyrMsg"></div></div>
     </div>
 
@@ -247,8 +308,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   <div id="spo" hidden>
     <label>Spotify client ID<input id="si" autocomplete="off" autocapitalize="off"></label>
     <p>Create an app at developer.spotify.com and add this page's address as a Redirect URI:<br><b id="ru"></b></p>
-    <button type="button" id="widgetBtn">Send Spotify login to Scriptable widget</button>
-    <p>For the Caraoke Scriptable widget on this iPhone. Name the script Caraoke-Widget first. Your login goes straight to Scriptable on this device, nowhere else.</p>
   </div>
   <div class="row"><button type="submit">Save and start</button><button type="button" id="close">Cancel</button></div>
 </form>
@@ -287,7 +346,7 @@ function applyView(){
   if(view==='queue')refreshQueue();
 }
 function toggleLyrics(){view=view==='lyrics'?'player':'lyrics';applyView();
-  const a=$('art');a.style.transform='scale(.965)';setTimeout(()=>a.style.transform='',180)}
+  const a=$('art');a.style.transform='scale(.97)';setTimeout(()=>a.style.transform='',320)}
 function toggleQueue(){view=view==='queue'?'player':'queue';applyView()}
 $('lyrBtn').onclick=toggleLyrics;
 $('art').onclick=toggleLyrics;
@@ -303,16 +362,11 @@ $('src-lb').onclick=()=>{selMode='listenbrainz';syncForm()};
 function openSetup(){selMode=cfg.mode||'spotify';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('lbu').value=cfg.lbu||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')}
 $('close').onclick=()=>$('setup').classList.remove('open');
 $('f').onsubmit=async e=>{e.preventDefault();
-  cfg={mode:selMode,lu:$('lu').value.trim(),lk:$('lk').value.trim(),lbu:$('lbu').value.trim(),si:$('si').value.trim(),tok:cfg.tok,exp:cfg.exp,rt:cfg.rt};save();
+  cfg={mode:selMode,lu:$('lu').value.trim(),lk:$('lk').value.trim(),lbu:$('lbu').value.trim(),si:$('si').value.trim(),tok:cfg.tok,exp:cfg.exp,rt:cfg.rt,lang:cfg.lang};save();
   $('setup').classList.remove('open');
   if(cfg.mode==='spotify')await spotifyLogin();else start();};
 $('menuSetup').onclick=()=>{$('menu').classList.remove('open');openSetup()};
 $('reauth').onclick=()=>{$('reauth').classList.remove('show');spotifyLogin()};
-$('widgetBtn').onclick=()=>{
-  const si=$('si').value.trim()||cfg.si;
-  if(!si||!cfg.rt){toast('Log into Spotify in Caraoke first, then tap this');return}
-  location.href='scriptable:///run?scriptName='+encodeURIComponent('Caraoke-Widget')
-    +'&client='+encodeURIComponent(si)+'&refresh='+encodeURIComponent(cfg.rt)};
 $('more').onclick=e=>{e.stopPropagation();$('openSpot').hidden=!(track&&track.id&&cfg.mode==='spotify');$('menu').classList.toggle('open')};
 document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&e.target!==$('more'))$('menu').classList.remove('open')});
 $('openSpot').onclick=()=>{if(track&&track.id)location.href='https://open.spotify.com/track/'+track.id};
@@ -334,9 +388,16 @@ async function tokenReq(body){
 async function spToken(){if(cfg.tok&&Date.now()<cfg.exp)return cfg.tok;await tokenReq({grant_type:'refresh_token',refresh_token:cfg.rt});return cfg.tok}
 async function spFetch(url,opts){
   const r=await fetch(url,{...(opts||{}),headers:{Authorization:'Bearer '+await spToken(),...(opts&&opts.headers||{})}});
-  /* 403 = the token predates the control scopes. Show a reconnect pill instead of
-     bouncing to login mid-tap — the user taps it when ready. */
-  if(r.status===403){$('reauth').classList.add('show');throw new Error('reauth')}
+  if(r.status===403){
+    /* Most 403s are NOT missing scope: Spotify returns 403 when the active
+       device will not accept the command (an iPhone refuses volume changes
+       over the Web API, for one). Reconnecting cannot fix that, so only a
+       scope error earns the reconnect pill. */
+    let msg='',reason='';
+    try{const j=await r.clone().json();msg=(j.error&&j.error.message)||'';reason=(j.error&&j.error.reason)||''}catch(e){}
+    if(/scope/i.test(msg)){$('reauth').classList.add('show');throw new Error('reauth')}
+    const err=new Error(msg||'forbidden');err.reason=reason;err.status=403;throw err;
+  }
   return r;
 }
 let spBackoffUntil=0;
@@ -349,7 +410,7 @@ async function pollSpotify(){
   const a=j.item.album.images;
   return{id:j.item.id,title:j.item.name,artist:j.item.artists[0].name,artists:j.item.artists.map(a=>a.name),art:a[0]&&a[0].url,durationMs:j.item.duration_ms,posMs:j.progress_ms,playing:j.is_playing,
     shuffle:j.shuffle_state,repeat:j.repeat_state,
-    device:j.device?{name:j.device.name,vol:j.device.volume_percent}:null};
+    device:j.device?{name:j.device.name,vol:j.device.volume_percent,supportsVol:j.device.supports_volume}:null};
 }
 /* playback controls — Spotify only; a 403 means the token predates the control scopes, so re-login */
 async function spControl(path,method){
@@ -363,14 +424,19 @@ $('next').onclick=()=>spControl('next','POST');
 $('prev').onclick=()=>spControl('previous','POST');
 let volTimer;
 function paintVol(){const v=+$('vol').value;$('vol').style.background=`linear-gradient(90deg,#fff ${v}%,rgba(255,255,255,.28) ${v}%)`}
-/* Volume used to fail silently: a 403 (the login predates the volume permission)
-   or no active device just did nothing. Say so, so it can be fixed by tapping
-   Reconnect. */
+/* Volume failures, told apart: missing scope earns the reconnect pill; a
+   device that refuses Web API volume (iPhones do) just dims the slider, with
+   no reconnect loop; no active device says so. */
+let volRefused=false;
 async function setVolume(v){
-  if(cfg.mode!=='spotify'||!track)return;
+  if(cfg.mode!=='spotify'||!track||volRefused)return;
   try{const r=await spFetch('https://api.spotify.com/v1/me/player/volume?volume_percent='+v,{method:'PUT'});
-    if(!r.ok)toast(r.status===404?'No active Spotify device — start playback first':'Couldn’t set volume right now')}
-  catch(e){toast(e.message==='reauth'?'Volume needs a Spotify reconnect — tap Reconnect above':'Couldn’t reach Spotify')}}
+    if(!r.ok)toast(r.status===404?'No active Spotify device. Start playback first.':'Couldn’t set volume right now')}
+  catch(e){
+    if(e.message==='reauth')toast('Volume needs a Spotify reconnect. Tap Reconnect above.');
+    else if(e.status===403){volRefused=true;$('volRow').classList.add('off');
+      toast('This device does not let Spotify set its volume')}
+    else toast('Couldn’t reach Spotify')}}
 $('vol').addEventListener('input',()=>{paintVol();clearTimeout(volTimer);
   volTimer=setTimeout(()=>setVolume($('vol').value),150)});
 function setPlayIcon(playing){$('icoPause').style.display=playing?'':'none';$('icoPlay').style.display=playing?'none':''}
@@ -676,6 +742,11 @@ const TRANSLATIONS={
   }
 };
 let trans=null,showTrans=false;
+let langMode=cfg.lang||'both';
+function applyLang(){document.body.dataset.lang=langMode;
+  document.querySelectorAll('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode));
+  cfg.lang=langMode;save();cur=-2}
+document.querySelectorAll('#langSeg button').forEach(b=>b.onclick=()=>{langMode=b.dataset.lang;applyLang()});
 function transFor(t){
   if(!t)return null;
   const names=[...(t.artists||[]),t.artist].filter(Boolean).map(a=>a.toLowerCase());
@@ -695,7 +766,10 @@ function build(){
   const box=$('lines');box.innerHTML='';els=[];cur=-2;scrollY=0;scrollTarget=0;box.style.transform='translateY(0)';
   if(lyrics.length)setLyrMsg('');
   lyrics.forEach((l,i)=>{const d=document.createElement('div');d.className='l';
-    if(l.text){d.textContent=l.text;if(hasUrdu(l.text))d.dir='rtl'}else{d.textContent='•••';d.classList.add('dots')}
+    const main=document.createElement('span');main.className='main';
+    if(l.text){main.textContent=l.text;if(hasUrdu(l.text))d.dir='rtl'}else{main.textContent='•••';d.classList.add('dots')}
+    d.appendChild(main);
+    if(l.urdu&&l.urdu!==l.text)d.classList.add('has-ur');
     if(l.urdu&&l.urdu!==l.text){const u=document.createElement('div');u.className='ur';u.lang='ur';u.textContent=l.urdu;d.appendChild(u)}
     if(showTrans&&trans){const tr=trans[Math.round(l.t*100)/100];if(tr){const s=document.createElement('div');s.className='tr';s.textContent=tr;d.appendChild(s)}}
     d.onclick=()=>{userOff+=l.t-pos()+.05};
@@ -724,7 +798,7 @@ function paint(){
     const st=$('stage');
     if(e) scrollTarget=st.clientHeight*.34-e.offsetTop;}
   /* glide toward the target instead of jumping — the lyrics scroll smoothly the whole song */
-  scrollY+=(scrollTarget-scrollY)*.12;
+  scrollY+=(scrollTarget-scrollY)*.075;
   if(Math.abs(scrollTarget-scrollY)<.5)scrollY=scrollTarget;
   $('lines').style.transform=`translateY(${scrollY}px)`;
   requestAnimationFrame(paint);
@@ -732,7 +806,8 @@ function paint(){
 async function setTrack(t){
   track=t;trans=transFor(t);$('transBtn').hidden=!trans;$('transBtn').classList.toggle('on',!!trans&&showTrans);lyrics=[];build();setLyrMsg('Finding lyrics…');
   $('title').textContent=t.title;$('artist').textContent=t.artist;
-  $('volRow').classList.toggle('off',cfg.mode!=='spotify');
+  volRefused=!!(t.device&&t.device.supportsVol===false);
+  $('volRow').classList.toggle('off',cfg.mode!=='spotify'||volRefused);
   $('queueBtn').hidden=cfg.mode!=='spotify';
   paintVol();
   if(t.device){$('device').hidden=false;$('devName').textContent=t.device.name||'';
@@ -765,7 +840,9 @@ async function tick(){
       if(typeof t.shuffle==='boolean')shuffleOn=t.shuffle;
       if(typeof t.repeat==='string')repeatState=t.repeat;
       paintPills();
-      if(t.device){$('device').hidden=false;$('devName').textContent=t.device.name||''}
+      if(t.device){$('device').hidden=false;$('devName').textContent=t.device.name||'';
+        if(t.device.supportsVol===false&&!volRefused){volRefused=true;$('volRow').classList.add('off')}
+        if(t.device.supportsVol===true&&volRefused){volRefused=false;$('volRow').classList.remove('off')}}
       if(!track||track.id!==t.id){userOff=0;await setTrack(t)}
     }
   }catch(e){toast('Connection problem — check Settings')}
@@ -778,9 +855,32 @@ function start(){clearTimeout(timer);track=null;lfmSeen=null;volSet=false;
   $('artist').textContent='Connecting…';tick()}
 
 (async()=>{
+  applyLang();
   applyView();
   wakeProxy();setInterval(wakeProxy,10*60*1000);
-  const code=new URLSearchParams(location.search).get('code');
+  const qs=new URLSearchParams(location.search);
+  const code=qs.get('code'),state=qs.get('state')||'';
+  if(code&&state.startsWith('widget.')){
+    /* Scriptable widget login: the widget opened Spotify's login page with
+       its PKCE verifier in state. Exchange the code here, then hand the
+       tokens back to Scriptable on this device. Nothing is saved to
+       Caraoke's own config. */
+    const [,client,verifier]=state.split('.');
+    document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px -apple-system,sans-serif;color:#fff;background:#101016">Connecting the widget…</div>';
+    try{
+      const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({client_id:client,grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:verifier})});
+      const j=await r.json();
+      if(j.refresh_token){
+        location.href='scriptable:///run?scriptName='+encodeURIComponent('Caraoke-Widget')
+          +'&client='+encodeURIComponent(client)+'&refresh='+encodeURIComponent(j.refresh_token);
+        return;
+      }
+    }catch(e){}
+    document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px -apple-system,sans-serif;color:#fff;background:#101016">Spotify login failed. Run the widget script and try again.</div>';
+    return;
+  }
   if(code&&cfg.si){try{await tokenReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:sessionStorage.getItem('klv')})}catch(e){}
     history.replaceState({},'',CLEANURL)}
   paint();
