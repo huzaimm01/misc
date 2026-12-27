@@ -232,12 +232,17 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   <label>Source</label>
   <div class="src" id="src">
     <button type="button" data-m="spotify" id="src-spo">Spotify (most accurate timing)</button>
-    <button type="button" data-m="lastfm" id="src-lfm">Last.fm (Apple Music, YouTube Music, anything that scrobbles)</button>
+    <button type="button" data-m="listenbrainz" id="src-lb">ListenBrainz (Apple Music via FastScrobbler, free, no key)</button>
+    <button type="button" data-m="lastfm" id="src-lfm">Last.fm (needs Pro for an API key)</button>
   </div>
   <div id="lfm">
     <label>Last.fm username<input id="lu" autocomplete="off" autocapitalize="off"></label>
     <label>Last.fm API key<input id="lk" autocomplete="off" autocapitalize="off"></label>
-    <p>Get a free key at last.fm/api/account/create. Turn on scrobbling in the Last.fm app so your phone reports what's playing.</p>
+    <p>Last.fm API keys need a Pro subscription since Dec 1, 2026. ListenBrainz above is the free route.</p>
+  </div>
+  <div id="lb" hidden>
+    <label>ListenBrainz username<input id="lbu" autocomplete="off" autocapitalize="off"></label>
+    <p>Free account at listenbrainz.org. Scrobble Apple Music to it with the FastScrobbler app. No API key needed.</p>
   </div>
   <div id="spo" hidden>
     <label>Spotify client ID<input id="si" autocomplete="off" autocapitalize="off"></label>
@@ -288,14 +293,15 @@ $('queueBtn').onclick=toggleQueue;
 
 /* ---------- setup UI ---------- */
 let selMode='spotify';
-function syncForm(){const m=selMode;$('lfm').hidden=m!=='lastfm';$('spo').hidden=m!=='spotify';
-  $('src-spo').classList.toggle('sel',m==='spotify');$('src-lfm').classList.toggle('sel',m==='lastfm')}
+function syncForm(){const m=selMode;$('lfm').hidden=m!=='lastfm';$('lb').hidden=m!=='listenbrainz';$('spo').hidden=m!=='spotify';
+  $('src-spo').classList.toggle('sel',m==='spotify');$('src-lfm').classList.toggle('sel',m==='lastfm');$('src-lb').classList.toggle('sel',m==='listenbrainz')}
 $('src-spo').onclick=()=>{selMode='spotify';syncForm()};
 $('src-lfm').onclick=()=>{selMode='lastfm';syncForm()};
-function openSetup(){selMode=cfg.mode||'spotify';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')}
+$('src-lb').onclick=()=>{selMode='listenbrainz';syncForm()};
+function openSetup(){selMode=cfg.mode||'spotify';$('lu').value=cfg.lu||'';$('lk').value=cfg.lk||'';$('lbu').value=cfg.lbu||'';$('si').value=cfg.si||'';syncForm();$('setup').classList.add('open')}
 $('close').onclick=()=>$('setup').classList.remove('open');
 $('f').onsubmit=async e=>{e.preventDefault();
-  cfg={mode:selMode,lu:$('lu').value.trim(),lk:$('lk').value.trim(),si:$('si').value.trim(),tok:cfg.tok,exp:cfg.exp,rt:cfg.rt};save();
+  cfg={mode:selMode,lu:$('lu').value.trim(),lk:$('lk').value.trim(),lbu:$('lbu').value.trim(),si:$('si').value.trim(),tok:cfg.tok,exp:cfg.exp,rt:cfg.rt};save();
   $('setup').classList.remove('open');
   if(cfg.mode==='spotify')await spotifyLogin();else start();};
 $('menuSetup').onclick=()=>{$('menu').classList.remove('open');openSetup()};
@@ -476,6 +482,33 @@ async function spPlayUri(uri){
 
 /* ---------- Last.fm ---------- */
 let lfmSeen=null,lfmStart=0;
+let lbSeen='',lbStart=0;
+async function pollListenBrainz(){
+  /* ListenBrainz reading is free and keyless, username only. Last.fm keys
+     need Pro since Dec 1, 2026, so this is the free Apple Music route:
+     FastScrobbler scrobbles Apple Music to ListenBrainz. */
+  const base='https://api.listenbrainz.org/1/user/'+encodeURIComponent(cfg.lbu||'');
+  const parse=(listen,nowPlaying)=>{
+    const m=listen&&listen.track_metadata;if(!m)return null;
+    const info=m.additional_info||{};
+    return{title:m.track_name,artist:m.artist_name,durationMs:info.duration_ms||0,
+      listenedAt:listen.listened_at?listen.listened_at*1000:0,nowPlaying}};
+  let t=null;
+  const r=await fetch(base+'/playing-now');const j=await r.json();
+  const listens=j&&j.payload&&j.payload.listens;
+  if(listens&&listens.length)t=parse(listens[0],true);
+  if(!t){
+    const r2=await fetch(base+'/listens?count=1');const j2=await r2.json();
+    const l2=j2&&j2.payload&&j2.payload.listens;
+    if(l2&&l2.length){t=parse(l2[0],false);
+      if(t&&t.listenedAt&&t.durationMs&&Date.now()-t.listenedAt<t.durationMs)t.nowPlaying=true}}
+  if(!t||!t.nowPlaying)return null;
+  const id=t.artist+'|'+t.title;
+  if(id!==lbSeen){lbSeen=id;lbStart=performance.now()}
+  let posMs=performance.now()-lbStart;
+  if(t.listenedAt)posMs=Math.max(posMs,Date.now()-t.listenedAt);
+  return{id,title:t.title,artist:t.artist,art:null,durationMs:t.durationMs,posMs,playing:true,device:null};
+}
 async function pollLastfm(){
   const r=await fetch('https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'user.getrecenttracks',user:cfg.lu,api_key:cfg.lk,format:'json',limit:1}));
   const j=await r.json();const t=j.recenttracks&&j.recenttracks.track&&j.recenttracks.track[0];
@@ -717,7 +750,7 @@ async function setTrack(t){
 let timer;
 async function tick(){
   try{
-    const t=cfg.mode==='spotify'?await pollSpotify():await pollLastfm();
+    const t=cfg.mode==='spotify'?await pollSpotify():cfg.mode==='listenbrainz'?await pollListenBrainz():await pollLastfm();
     if(!t){clock.playing=false;setPlayIcon(false)}
     else{
       clock={base:t.posMs,at:performance.now(),playing:t.playing};
