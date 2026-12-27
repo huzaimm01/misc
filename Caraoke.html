@@ -18,13 +18,14 @@
 }catch(e){}})();
 </script>
 <style>
-:root{--bg:#191c2b;--fg:#fff;--dim:rgba(255,255,255,.55);--faint:rgba(255,255,255,.32)}
+:root{--bg:#191c2b;--fg:#fff;--dim:rgba(255,255,255,.55);--faint:rgba(255,255,255,.32);--accent:#fff;--track:rgba(255,255,255,.28)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 #bg{position:fixed;inset:-15%;background:center/cover no-repeat;filter:blur(48px) saturate(1.25) brightness(.52);transition:opacity 1.1s cubic-bezier(.22,.8,.25,1);opacity:.85;transform:translateZ(0)}
 #shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(16,18,32,.35),rgba(16,18,32,.6))}
+#grabber{display:none}
 #layout{position:fixed;inset:0;z-index:2;display:flex;gap:4.5vmax;align-items:flex-start;
   padding:max(4vmin,20px) max(5vmin,24px);max-width:1400px;margin:0 auto}
 #artWrap{flex:0 0 auto}
@@ -46,9 +47,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .iconbtn svg{display:block}
 #topBtns{display:flex;gap:2px}
 #star.liked{color:#fff}
-#star.liked svg path{fill:#fff}
-#prog{height:6px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden;cursor:pointer}
-#progFill{height:100%;width:100%;background:#fff;border-radius:3px;transform:scaleX(0);transform-origin:left center;will-change:transform}
+#star.liked svg path{fill:currentColor}
+#prog{height:6px;border-radius:3px;background:var(--track);overflow:hidden;cursor:pointer}
+#progFill{height:100%;width:100%;background:var(--accent);border-radius:3px;transform:scaleX(0);transform-origin:left center;will-change:transform;transition:background .8s}
 #times{display:flex;justify-content:space-between;margin-top:6px;font-size:clamp(13px,1.7vmin,16px);color:var(--dim);font-variant-numeric:tabular-nums}
 #transport{display:flex;align-items:center;justify-content:center;gap:5vmin;padding:.6vmin 0}
 .tbtn{background:none;border:0;padding:12px;cursor:pointer;color:#fff;min-width:64px;min-height:64px;
@@ -59,15 +60,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .tbtn svg{width:48px;height:48px}
 #volRow{display:flex;align-items:center;gap:14px;color:var(--dim)}
 #volRow svg{flex-shrink:0}
-#vol{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:rgba(255,255,255,.28);outline:none;cursor:pointer}
+#vol{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:var(--track);outline:none;cursor:pointer}
 #vol::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;cursor:pointer}
 #vol::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;cursor:pointer}
-#vol::-moz-range-progress{height:6px;border-radius:3px;background:#fff}
+#vol::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent)}
 #volRow.off{opacity:.35}
 #volRow.off #vol{pointer-events:none}
 #bottomBar{display:flex;align-items:flex-end;justify-content:space-between;margin-top:auto}
 #device{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
 #devName{font-size:clamp(12px,1.6vmin,15px);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+#bottomBar .iconbtn{color:var(--dim)}
 #lyrBtn.active,#queueBtn.active{color:#fff;background:rgba(255,255,255,.14)}
 #lyricsPane{flex:1;min-height:0;display:flex;flex-direction:column}
 #stage{flex:1;min-height:0;position:relative;overflow:hidden;
@@ -164,25 +166,28 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
 @media (max-width:760px),(orientation:portrait) and (max-width:1100px){
   /* Apple Music Now Playing proportions: art nearly edge to edge, then meta,
      progress, transport, volume, bottom icons, in one column. */
-  #layout{flex-direction:column;gap:26px;padding:max(28px,env(safe-area-inset-top)) 26px max(18px,env(safe-area-inset-bottom));
+  #grabber{display:block;position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.34);z-index:3}
+  #layout{flex-direction:column;gap:30px;padding:max(34px,calc(env(safe-area-inset-top) + 22px)) 24px max(16px,env(safe-area-inset-bottom));
     justify-content:flex-start;align-items:stretch;overflow:hidden}
   #artWrap{display:flex;justify-content:center}
-  #art{width:min(calc(100vw - 52px),44dvh);height:min(calc(100vw - 52px),44dvh);border-radius:12px;
-    box-shadow:0 18px 50px rgba(0,0,0,.45)}
-  #right{width:100%;flex:1;gap:18px}
-  #title{font-size:21px;font-weight:650}
-  #artist{font-size:20px;margin-top:1px}
+  #art{width:min(calc(100vw - 48px),43dvh);height:min(calc(100vw - 48px),43dvh);border-radius:10px;
+    box-shadow:0 22px 44px rgba(0,0,0,.38),0 4px 14px rgba(0,0,0,.28)}
+  #right{width:100%;flex:1;gap:20px}
+  #title{font-size:22px;font-weight:600;letter-spacing:0}
+  #artist{font-size:21px;font-weight:400;margin-top:2px}
   #topBtns .iconbtn{min-width:44px;min-height:44px;padding:6px}
   #controlsPane{justify-content:space-between;padding:6px 0 2px}
-  #prog{height:5px}
-  #times{font-size:12px;margin-top:7px}
-  #transport{gap:44px;padding:0}
+  #prog{height:6px;border-radius:3px}
+  #times{font-size:13px;margin-top:8px}
+  #transport{gap:52px;padding:0}
   #play{min-width:72px;min-height:72px}
-  #play svg{width:56px;height:56px}
-  .tbtn{min-width:56px;min-height:56px;padding:8px}
-  .tbtn svg{width:40px;height:40px}
-  #vol{height:5px}
-  #vol::-webkit-slider-thumb{width:26px;height:26px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  #play svg{width:46px;height:46px}
+  .tbtn{min-width:60px;min-height:60px;padding:8px}
+  .tbtn svg{width:44px;height:32px}
+  #vol{height:6px}
+  #vol::-webkit-slider-thumb{width:6px;height:6px;background:transparent;box-shadow:none}
+  #vol:active::-webkit-slider-thumb{width:26px;height:26px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}
   #bottomBar .iconbtn{min-width:48px;min-height:48px;padding:8px}
   #lyricsPane,#queuePane{min-height:0}
   .l{font-size:clamp(26px,7.4vw,34px)}
@@ -193,6 +198,7 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
 </head>
 <body>
 <div id="bg"></div><div id="shade"></div>
+<div id="grabber"></div>
 <main id="layout">
   <div id="artWrap"><div id="art" role="button" aria-label="Toggle lyrics" title="Tap to toggle lyrics"></div></div>
   <section id="right">
@@ -200,10 +206,10 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
       <div id="meta"><div id="title">Nothing playing</div><div id="artist">Start a song on your phone</div></div>
       <div id="topBtns">
         <button class="iconbtn" id="star" aria-label="Like this song" hidden>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9L12 2.6z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 3.4l2.55 5.35 5.85.72-4.3 4.05 1.12 5.78L12 16.45l-5.22 2.85L7.9 13.52 3.6 9.47l5.85-.72L12 3.4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
         </button>
         <button class="iconbtn" id="more" aria-label="More options">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><circle cx="4.6" cy="12" r="1.55"/><circle cx="12" cy="12" r="1.55"/><circle cx="19.4" cy="12" r="1.55"/></svg>
         </button>
       </div>
     </div>
@@ -215,20 +221,20 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
       </div>
       <div id="transport">
         <button class="tbtn" id="prev" aria-label="Previous">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM20 5.5v13a1 1 0 0 1-1.5.87L8.8 12.9a1 1 0 0 1 0-1.74l9.7-6.47A1 1 0 0 1 20 5.5z"/></svg>
+          <svg viewBox="0 0 32 24" fill="currentColor"><path d="M15.2 4.2a1.6 1.6 0 0 0-2.45-1.34L3.1 9.66a1.6 1.6 0 0 0 0 2.68l9.65 6.8A1.6 1.6 0 0 0 15.2 17.8V4.2z"/><path d="M29.2 4.2a1.6 1.6 0 0 0-2.45-1.34l-9.65 6.8a1.6 1.6 0 0 0 0 2.68l9.65 6.8a1.6 1.6 0 0 0 2.45-1.34V4.2z"/></svg>
         </button>
         <button class="tbtn" id="play" aria-label="Play or pause">
-          <svg id="icoPause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
-          <svg id="icoPlay" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg>
+          <svg id="icoPause" viewBox="0 0 24 24" fill="currentColor"><rect x="5.6" y="3.4" width="4.7" height="17.2" rx="1.7"/><rect x="13.7" y="3.4" width="4.7" height="17.2" rx="1.7"/></svg>
+          <svg id="icoPlay" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M7.6 4.6a1.8 1.8 0 0 1 2.76-1.5l10.1 7.1a1.8 1.8 0 0 1 0 2.94l-10.1 7.1A1.8 1.8 0 0 1 7.6 18.74V4.6z"/></svg>
         </button>
         <button class="tbtn" id="next" aria-label="Next">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 5H18v14h-2.4zM4 5.5v13a1 1 0 0 0 1.5.87l9.7-6.47a1 1 0 0 0 0-1.74L5.5 4.63A1 1 0 0 0 4 5.5z"/></svg>
+          <svg viewBox="0 0 32 24" fill="currentColor"><path d="M16.8 4.2a1.6 1.6 0 0 1 2.45-1.34l9.65 6.8a1.6 1.6 0 0 1 0 2.68l-9.65 6.8a1.6 1.6 0 0 1-2.45-1.34V4.2z"/><path d="M2.8 4.2a1.6 1.6 0 0 1 2.45-1.34l9.65 6.8a1.6 1.6 0 0 1 0 2.68l-9.65 6.8A1.6 1.6 0 0 1 2.8 17.8V4.2z"/></svg>
         </button>
       </div>
       <div id="volRow">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4.5v-15L8 9H4z"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 9.4v5.2a1 1 0 0 0 1 1h2.5l4.6 3.9a1 1 0 0 0 1.64-.76V5.24a1 1 0 0 0-1.64-.76L7.1 8.4H4.6a1 1 0 0 0-1 1z"/></svg>
         <input type="range" id="vol" min="0" max="100" value="50" aria-label="Volume">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4.5v-15L8 9H4zM16 8.6a4.4 4.4 0 0 1 0 6.8l-1-1.2a2.8 2.8 0 0 0 0-4.4l1-1.2zM18.4 6a8 8 0 0 1 0 12l-1-1.2a6.4 6.4 0 0 0 0-9.6l1-1.2z"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 9.4v5.2a1 1 0 0 0 1 1h2.5l4.6 3.9a1 1 0 0 0 1.64-.76V5.24a1 1 0 0 0-1.64-.76L7.1 8.4H4.6a1 1 0 0 0-1 1z"/><path d="M15.9 9.1a4 4 0 0 1 0 5.8 1 1 0 1 0 1.3 1.52 6 6 0 0 0 0-8.84 1 1 0 1 0-1.3 1.52z"/><path d="M18.3 6.3a7.8 7.8 0 0 1 0 11.4 1 1 0 1 0 1.32 1.5 9.8 9.8 0 0 0 0-14.4 1 1 0 1 0-1.32 1.5z"/></svg>
       </div>
     </div>
 
@@ -264,16 +270,16 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
 
     <div id="bottomBar">
       <button class="iconbtn" id="lyrBtn" aria-label="Toggle lyrics">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4V5z" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9.5h.01M12 9.5h.01M16 9.5h.01" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5.2 4.6h13.6a1.6 1.6 0 0 1 1.6 1.6v8.6a1.6 1.6 0 0 1-1.6 1.6H10.4l-4.7 3.7a.8.8 0 0 1-1.3-.62V6.2a1.6 1.6 0 0 1 1.6-1.6z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><path d="M8.3 10.2c.5-.2.9-.6 1-1.2-.5.1-1 .5-1.2 1M13.2 10.2c.5-.2.9-.6 1-1.2-.5.1-1 .5-1.2 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
       <div id="device" hidden>
         <button class="iconbtn" id="outBtn" aria-label="Playback device" style="min-width:48px;min-height:48px">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M4 9.5A2.5 2.5 0 0 1 6.5 7h11A2.5 2.5 0 0 1 20 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 14.5v-5z" stroke="#fff" stroke-width="1.6"/><path d="M12 12.2l-2.6 2.4h5.2L12 12.2z" fill="#fff"/></svg>
+          <svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 13.6l3.1 4.4a.9.9 0 0 1-.74 1.4H9.64a.9.9 0 0 1-.74-1.4L12 13.6z" fill="currentColor"/><path d="M7.6 12.9a6.2 6.2 0 0 1 8.8 0M5.2 10.2a9.6 9.6 0 0 1 13.6 0" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
         </button>
         <div id="devName"></div>
       </div>
       <button class="iconbtn" id="queueBtn" aria-label="Up next" hidden>
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.3" fill="#fff"/><circle cx="4.5" cy="12" r="1.3" fill="#fff"/><circle cx="4.5" cy="17.5" r="1.3" fill="#fff"/></svg>
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M9 6.4h11M9 12h11M9 17.6h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4.6" cy="6.4" r="1.25" fill="currentColor"/><circle cx="4.6" cy="12" r="1.25" fill="currentColor"/><circle cx="4.6" cy="17.6" r="1.25" fill="currentColor"/></svg>
       </button>
     </div>
   </section>
@@ -423,7 +429,7 @@ $('play').onclick=async()=>{if(!track)return;
 $('next').onclick=()=>spControl('next','POST');
 $('prev').onclick=()=>spControl('previous','POST');
 let volTimer;
-function paintVol(){const v=+$('vol').value;$('vol').style.background=`linear-gradient(90deg,#fff ${v}%,rgba(255,255,255,.28) ${v}%)`}
+function paintVol(){const v=+$('vol').value;const cs=getComputedStyle(document.documentElement);$('vol').style.background=`linear-gradient(90deg,${cs.getPropertyValue('--accent')} ${v}%,${cs.getPropertyValue('--track')} ${v}%)`}
 /* Volume failures, told apart: missing scope earns the reconnect pill; a
    device that refuses Web API volume (iPhones do) just dims the slider, with
    no reconnect loop; no active device says so. */
@@ -817,6 +823,23 @@ async function setTrack(t){
   let art=t.art;
   if(!art||!t.durationMs){const x=await findArt(t);art=art||x.art;if(!t.durationMs)t.durationMs=x.dur||0}
   if(art&&/^https:\/\//.test(art)){
+    /* Apple tints the chrome from the artwork: progress, times, artist and
+       bottom icons take a lightened version of the cover's average colour. */
+    const im=new Image();im.crossOrigin='anonymous';
+    im.onload=()=>{try{
+      const c=document.createElement('canvas');c.width=c.height=24;
+      const x=c.getContext('2d');x.drawImage(im,0,0,24,24);
+      const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0,n=0;
+      for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++}
+      r/=n;g/=n;b/=n;
+      const mix=(v,t)=>Math.round(v+(255-v)*t);
+      const root=document.documentElement.style;
+      root.setProperty('--accent',`rgb(${mix(r,.62)},${mix(g,.62)},${mix(b,.62)})`);
+      root.setProperty('--dim',`rgba(${mix(r,.45)},${mix(g,.45)},${mix(b,.45)},.78)`);
+      root.setProperty('--track',`rgba(${mix(r,.25)},${mix(g,.25)},${mix(b,.25)},.34)`);
+      paintVol();
+    }catch(e){/* tainted canvas: keep the neutral chrome */}};
+    im.src=art.replace('1000x1000bb','100x100bb');
     /* the background is heavily blurred, so a small image is plenty — blurring a 1000px cover every frame is what made the page choppy */
     const bgUrl=art.replace('1000x1000bb','300x300bb');
     $('art').style.opacity=0;$('bg').style.opacity=0;
