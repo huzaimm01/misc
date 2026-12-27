@@ -888,7 +888,7 @@ function start(){clearTimeout(timer);track=null;lfmSeen=null;volSet=false;
        its PKCE verifier in state. Exchange the code here, then hand the
        tokens back to Scriptable on this device. Nothing is saved to
        Caraoke's own config. */
-    const [,client,verifier]=state.split('.');
+    const parts=state.split('.');const client=parts[1];const verifier=parts.slice(2).join('.');
     document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px -apple-system,sans-serif;color:#fff;background:#101016">Connecting the widget…</div>';
     try{
       const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',
@@ -896,8 +896,14 @@ function start(){clearTimeout(timer);track=null;lfmSeen=null;volSet=false;
         body:new URLSearchParams({client_id:client,grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:verifier})});
       const j=await r.json();
       if(j.refresh_token){
-        location.href='scriptable:///run?scriptName='+encodeURIComponent('Caraoke-Widget')
+        const back='scriptable:///run?scriptName='+encodeURIComponent('Caraoke-Widget')
           +'&client='+encodeURIComponent(client)+'&refresh='+encodeURIComponent(j.refresh_token);
+        /* Safari can block a custom-scheme jump with no tap behind it, so
+           leave a real button as the fallback. */
+        document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;font:600 17px -apple-system,sans-serif;color:#fff;background:#101016;padding:24px;text-align:center">'
+          +'<div>Spotify connected.</div>'
+          +'<a href="'+back+'" style="background:#fff;color:#111;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:700">Finish in Scriptable</a></div>';
+        location.href=back;
         return;
       }
     }catch(e){}
