@@ -247,6 +247,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
   <div id="spo" hidden>
     <label>Spotify client ID<input id="si" autocomplete="off" autocapitalize="off"></label>
     <p>Create an app at developer.spotify.com and add this page's address as a Redirect URI:<br><b id="ru"></b></p>
+    <button type="button" id="widgetBtn">Send Spotify login to Scriptable widget</button>
+    <p>For the Caraoke Scriptable widget on this iPhone. Name the script Caraoke-Widget first. Your login goes straight to Scriptable on this device, nowhere else.</p>
   </div>
   <div class="row"><button type="submit">Save and start</button><button type="button" id="close">Cancel</button></div>
 </form>
@@ -306,6 +308,11 @@ $('f').onsubmit=async e=>{e.preventDefault();
   if(cfg.mode==='spotify')await spotifyLogin();else start();};
 $('menuSetup').onclick=()=>{$('menu').classList.remove('open');openSetup()};
 $('reauth').onclick=()=>{$('reauth').classList.remove('show');spotifyLogin()};
+$('widgetBtn').onclick=()=>{
+  const si=$('si').value.trim()||cfg.si;
+  if(!si||!cfg.rt){toast('Log into Spotify in Caraoke first, then tap this');return}
+  location.href='scriptable:///run?scriptName='+encodeURIComponent('Caraoke-Widget')
+    +'&client='+encodeURIComponent(si)+'&refresh='+encodeURIComponent(cfg.rt)};
 $('more').onclick=e=>{e.stopPropagation();$('openSpot').hidden=!(track&&track.id&&cfg.mode==='spotify');$('menu').classList.toggle('open')};
 document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&e.target!==$('more'))$('menu').classList.remove('open')});
 $('openSpot').onclick=()=>{if(track&&track.id)location.href='https://open.spotify.com/track/'+track.id};
