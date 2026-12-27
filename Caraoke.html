@@ -81,11 +81,27 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .l.past{opacity:.26}
 .l .tr{display:block;font-size:.5em;font-weight:500;opacity:.62;line-height:1.4;margin-top:.3em}
 .l .ur{display:block;font-size:.62em;font-weight:600;opacity:.78;line-height:1.9;margin-top:.15em;direction:rtl;text-align:left;unicode-bidi:plaintext}
-#lyrTools{display:flex;align-items:center;gap:10px;margin:0 0 12px}
-#langSeg{display:flex;flex:1;padding:2px;border-radius:10px;background:rgba(118,118,128,.26);backdrop-filter:blur(18px) saturate(1.6)}
-#langSeg button{flex:1;border:0;background:none;color:rgba(255,255,255,.75);font:600 13px/1 inherit;
-  padding:8px 4px;border-radius:8px;cursor:pointer;transition:background .35s cubic-bezier(.22,.8,.25,1),color .35s}
-#langSeg button.on{background:rgba(255,255,255,.92);color:#111;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#lyrTools{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 12px}
+#langBtn{width:40px;height:40px;border:0;border-radius:50%;background:rgba(118,118,128,.3);
+  backdrop-filter:blur(18px) saturate(1.6);color:#fff;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .3s cubic-bezier(.22,.8,.25,1),background .3s}
+#langBtn:active{transform:scale(.92);background:rgba(118,118,128,.45)}
+#langMenu{position:fixed;z-index:35;min-width:210px;
+  background:rgba(38,38,44,.74);backdrop-filter:blur(26px) saturate(1.8);
+  border:.5px solid rgba(255,255,255,.16);border-radius:16px;padding:5px;
+  box-shadow:0 16px 46px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;pointer-events:none;
+  transition:opacity .4s cubic-bezier(.22,.8,.25,1),transform .4s cubic-bezier(.22,.8,.25,1)}
+#langMenu.open{opacity:1;transform:none;pointer-events:auto}
+#langMenu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:18px;
+  text-align:left;background:none;border:0;color:#fff;font:inherit;font-size:16px;
+  padding:12px 14px;border-radius:11px;cursor:pointer}
+#langMenu button+button{border-top:.5px solid rgba(255,255,255,.12);border-radius:0}
+#langMenu button:last-child{border-radius:0 0 11px 11px}
+#langMenu button:active{background:rgba(255,255,255,.14)}
+#langMenu .check{opacity:0;font-weight:700}
+#langMenu button.on .check{opacity:1}
 #transBtn{padding:9px 16px;border:0;border-radius:999px;background:rgba(118,118,128,.3);backdrop-filter:blur(18px) saturate(1.6);color:#fff;font:600 14px/1 inherit;cursor:pointer;transition:background .35s,color .35s}
 #transBtn.on{background:#fff;color:#111}
 body[data-lang="english"] .l .ur{display:none}
@@ -240,12 +256,13 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
 
     <div id="lyricsPane" hidden>
       <div id="lyrTools">
-        <div id="langSeg" role="group" aria-label="Lyric language">
-          <button type="button" data-lang="both">English + Urdu</button>
-          <button type="button" data-lang="english">English</button>
-          <button type="button" data-lang="urdu">Urdu</button>
-        </div>
         <button type="button" id="transBtn" hidden>Translate</button>
+        <button type="button" id="langBtn" aria-label="Lyric language" aria-haspopup="menu">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="8.6"/>
+            <path d="M3.4 12h17.2M12 3.4c2.5 2.4 3.8 5.3 3.8 8.6s-1.3 6.2-3.8 8.6c-2.5-2.4-3.8-5.3-3.8-8.6S9.5 5.8 12 3.4z"/>
+          </svg>
+        </button>
       </div>
       <div id="stage"><div id="lines"></div><div id="lyrMsg"></div></div>
     </div>
@@ -285,6 +302,12 @@ body[data-lang="urdu"] .l .ur{font-size:.92em;opacity:1;margin-top:0}
   </section>
 </main>
 <div id="toast"></div>
+
+<div id="langMenu" role="menu">
+  <button type="button" data-lang="urdu">Urdu<span class="check">✓</span></button>
+  <button type="button" data-lang="english">English<span class="check">✓</span></button>
+  <button type="button" data-lang="both">Both<span class="check">✓</span></button>
+</div>
 
 <div id="menu">
   <button type="button" id="openSpot" hidden>Open in Spotify</button>
@@ -750,9 +773,16 @@ const TRANSLATIONS={
 let trans=null,showTrans=false;
 let langMode=cfg.lang||'both';
 function applyLang(){document.body.dataset.lang=langMode;
-  document.querySelectorAll('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode));
+  document.querySelectorAll('#langMenu button').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode));
   cfg.lang=langMode;save();cur=-2}
-document.querySelectorAll('#langSeg button').forEach(b=>b.onclick=()=>{langMode=b.dataset.lang;applyLang()});
+document.querySelectorAll('#langMenu button').forEach(b=>b.onclick=()=>{
+  langMode=b.dataset.lang;applyLang();$('langMenu').classList.remove('open')});
+$('langBtn').onclick=e=>{e.stopPropagation();
+  const m=$('langMenu'),r=$('langBtn').getBoundingClientRect();
+  m.style.top=(r.bottom+8)+'px';m.style.right=Math.max(12,innerWidth-r.right)+'px';
+  m.classList.toggle('open')};
+document.addEventListener('click',e=>{
+  if(!$('langMenu').contains(e.target)&&e.target!==$('langBtn'))$('langMenu').classList.remove('open')});
 function transFor(t){
   if(!t)return null;
   const names=[...(t.artists||[]),t.artist].filter(Boolean).map(a=>a.toLowerCase());
